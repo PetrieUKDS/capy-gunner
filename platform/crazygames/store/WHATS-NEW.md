@@ -1,4 +1,4 @@
-# Capybara with a Gun: what's new in version 52
+# Capybara with a Gun: what's new in version 56
 
 Changes since the Basic Launch (version 40). The resubmission note for CrazyGames can be cut down from this.
 
@@ -22,3 +22,9 @@ Changes since the Basic Launch (version 40). The resubmission note for CrazyGame
 - New sound effects, a fuller soundtrack with a snare and earlier layers, and a balance where the music comes through the gunfire.
 - The capybara's gun kicks, it squashes when bitten and hops on a level-up. Kills leave splats and seeds pop out with a bounce.
 - Vibration can be switched off in Settings.
+
+## Fixes and smoothing
+
+- Slow phones switch to Low graphics by themselves if the frame rate stays low, and say so.
+- The daily and weekly challenges now change every time. The daily had been sticking on the same path for days.
+- The airstrike button's charge and reload ring has rounded ends.
