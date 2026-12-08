@@ -533,7 +533,7 @@ a.ibtn { text-decoration: none; display: inline-flex; align-items: center; justi
 const $ = id => document.getElementById(id);
 const cv = $('cv');
 let ctx = cv.getContext('2d'); // swapped briefly to an offscreen context while baking sprites
-const GAME_VERSION = '55';
+const GAME_VERSION = '56';
 // player settings: volumes, effects toggles and a low-graphics mode for older phones
 const SET = Object.assign({ music: 0.8, sfx: 1, shake: true, flash: true, numbers: true, low: false, hivis: false, big: false, buzz: true }, (() => { try { return JSON.parse(localStorage.getItem('capy-settings') || '{}'); } catch (e) { return {}; } })());
 const saveSet = () => { try { localStorage.setItem('capy-settings', JSON.stringify(SET)); } catch (e) {} };
@@ -585,8 +585,8 @@ function ensureJobs() {
   const day = dayKey(); if (prog.jobs && prog.jobs.day === day) return prog.jobs;
   const pool = JOB_POOL.slice(), list = [];
   for (let i = 0; i < 3; i++) {
-    const J = pool.splice(Math.floor(hash(day, 101 + i) * pool.length), 1)[0];
-    list.push({ id: J.id, n: J.n[Math.floor(hash(day, 201 + i) * J.n.length)], done: false });
+    const J = pool.splice(Math.floor(mix(day, 101 + i) * pool.length), 1)[0];
+    list.push({ id: J.id, n: J.n[Math.floor(mix(day, 201 + i) * J.n.length)], done: false });
   }
   prog.jobs = { day, list, c: {}, all: false }; saveProg(); return prog.jobs;
 }
@@ -1085,9 +1085,20 @@ const DAILY_MODS = [
   { name: 'Tough crowd',  desc: 'Ants have double health but you level up faster', hp: 2, xp: 1.5 }
 ];
 // everyone gets the same path and twist on the same day
-function dailyRules() { const k = dayKey(); return { path: PATH_ORDER[Math.floor(hash(k, 7) * PATH_ORDER.length)], mod: DAILY_MODS[Math.floor(hash(k, 13) * DAILY_MODS.length)] }; }
+// (hash() barely changes between one date and the next, so the daily used to stick on the same path for days:
+// Shotgunner four days running in December 2026. mix() scrambles properly, and rotate() deals every choice
+// once per cycle in a freshly shuffled order, never the same one twice in a row.)
+const mix = (a, b) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35); h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+const dayNum = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
+function rotate(n, len, salt) {
+  const order = c => { const a = [...Array(len).keys()]; for (let i = len - 1; i > 0; i--) { const j = Math.floor(mix(c * 31 + i, salt) * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const c = Math.floor(n / len), cur = order(c);
+  if (cur[0] === order(c - 1)[len - 1]) [cur[0], cur[1]] = [cur[1], cur[0]]; // a cycle never opens on the choice the last one closed on
+  return cur[n % len];
+}
+function dailyRules() { const n = dayNum(); return { path: PATH_ORDER[rotate(n, PATH_ORDER.length, 7)], mod: DAILY_MODS[rotate(n + 3, DAILY_MODS.length, 13)] }; }
 // the weekly challenge stacks two of the daily twists, and you pick your own path
-function weeklyRules() { const k = weekKey(), a = Math.floor(hash(k, 31) * DAILY_MODS.length), b = (a + 1 + Math.floor(hash(k, 37) * (DAILY_MODS.length - 1))) % DAILY_MODS.length; return { mods: [DAILY_MODS[a], DAILY_MODS[b]] }; }
+function weeklyRules() { const k = weekKey(), a = rotate(k, DAILY_MODS.length, 31), b = (a + 1 + rotate(k + 2, DAILY_MODS.length - 1, 37)) % DAILY_MODS.length; return { mods: [DAILY_MODS[a], DAILY_MODS[b]] }; }
 function rulesFor(mode) {
   const D = { hp: 1, spd: 1, dmg: 1, spawn: 1, xp: 1, elite: 1, bossGap: 120, php: 1, pdmg: 1 };
   const srcs = mode === 'daily' ? [dailyRules().mod] : mode === 'weekly' ? weeklyRules().mods : [DIFF[mode] || {}];
