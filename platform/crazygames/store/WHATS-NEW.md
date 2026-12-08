@@ -1,4 +1,4 @@
-# Capybara with a Gun: what's new in version 58
+# Capybara with a Gun: what's new in version 59
 
 Changes since the Basic Launch (version 40). The resubmission note for CrazyGames can be cut down from this.
 
@@ -10,7 +10,7 @@ Changes since the Basic Launch (version 40). The resubmission note for CrazyGame
 
 ## New
 
-- **Animal friends:** elites and bosses drop a duckling, a blue tit or a monkey that hops on the capybara's back and helps. Up to four ride at once, stacked up.
+- **Animal friends:** elites and bosses drop a duckling, a blue tit or a monkey that follows the capybara and helps. Up to four walk along behind it.
 - **Hot-spring break:** after the boss that closes an area, the capybara soaks in a hot spring with oranges floating round it, fully healed, before the next area.
 - **The capybara talks:** short deadpan remarks like "rude.", "big ant." and "ten out of ten.".
 - **Daily streak and Today's jobs:** coins for every day in a row, and three small jobs a day for more.
