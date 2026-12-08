@@ -1,4 +1,4 @@
-# Capybara with a Gun: what's new in version 56
+# Capybara with a Gun: what's new in version 58
 
 Changes since the Basic Launch (version 40). The resubmission note for CrazyGames can be cut down from this.
 
@@ -15,7 +15,7 @@ Changes since the Basic Launch (version 40). The resubmission note for CrazyGame
 - **The capybara talks:** short deadpan remarks like "rude.", "big ant." and "ten out of ten.".
 - **Daily streak and Today's jobs:** coins for every day in a row, and three small jobs a day for more.
 - **Share a picture of your run** from the game-over screen.
-- **Not done yet?** A rewarded ad to get back up once per run.
+- **Not done yet?** Once per run, get back up by watching an ad or spending coins. This is switched off for Basic Launch, when ads are disabled, and comes on for Full Launch.
 
 ## Feel
 

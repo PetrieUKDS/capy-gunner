@@ -66,6 +66,7 @@ Landscape and portrait both work. The layout fits the screen it's given.
 - **Exclusivity:** leave it off. The game is also on petrieuk.co.uk.
 - **PEGI:** cartoon violence against fantasy creatures (ants, bugs, robots). No blood, people or real-world weapons in close-up. This should sit within PEGI 7–12. Don't market it at children, because CrazyGames rejects games aimed at kids.
 - **Languages:** English only.
+- **Ads:** for Basic Launch the build requests only a midgame ad, on "Play again" after a game over. The rewarded revive is off (`REWARDED_ADS = false` in `crazygames.js`), because ads are disabled in Basic Launch and a button that does nothing gets a game rejected. For Full Launch, set it to `true`, rebuild, and test with the SDK's test ads.
 
 ## Tools used (submission form)
 
