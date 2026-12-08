@@ -549,7 +549,7 @@ a.ibtn { text-decoration: none; display: inline-flex; align-items: center; justi
 const $ = id => document.getElementById(id);
 const cv = $('cv');
 let ctx = cv.getContext('2d'); // swapped briefly to an offscreen context while baking sprites
-const GAME_VERSION = '58';
+const GAME_VERSION = '59';
 // player settings: volumes, effects toggles and a low-graphics mode for older phones
 const SET = Object.assign({ music: 0.8, sfx: 1, shake: true, flash: true, numbers: true, low: false, hivis: false, big: false, buzz: true }, (() => { try { return JSON.parse(localStorage.getItem('capy-settings') || '{}'); } catch (e) { return {}; } })());
 const saveSet = () => { try { localStorage.setItem('capy-settings', JSON.stringify(SET)); } catch (e) {} };
@@ -1684,18 +1684,18 @@ const LINES = {
   spring: ['ahh.', 'refreshed.', 'ok. ready.', 'ten out of ten.']
 };
 /* ---------- animal friends ----------
-   Elites (and every boss) can drop a little animal that hops on the capybara's back and helps: the duckling
+   Elites (and every boss) can drop a little animal that follows the capybara and helps: the duckling
    pecks whatever is closest, the blue tit dives at the toughest ant in sight and the monkey lobs bananas
-   that burst. Up to four ride at once, stacked up like the real thing. */
+   that burst. Up to four trail along behind it in a line, walking the path it walked. */
 const FRIENDS = {
   duck:   { name: 'Duckling', cd: 0.7, h: 21, desc: 'Pecks the nearest ant' },
   bird:   { name: 'Blue tit', cd: 1.5, h: 18, desc: 'Dives at the toughest ant in sight' },
   monkey: { name: 'Monkey',   cd: 2.6, h: 23, desc: 'Lobs bananas that burst' }
 };
 const FRIEND_MAX = 4;
-// where each friend sits, in the capybara's own space (facing right, feet at 0): on its back, its rump,
-// stacked on the first one, and right at the back
-const FRIEND_SEATS = [[-13, -47], [-20, -24], [-9, -64], [-24, -40]];
+const FRIEND_GAP = 30; // how far apart they walk, along the capybara's own trail
+// where they stand on the share card, in the capybara's own space (facing right, feet at 0)
+const FRIEND_SPOTS = [[-40, 2], [-34, -17], [30, 3], [-38, -36]];
 const friendDmg = base => base * (1 + G.t / 90) * (1 + 0.3 * G.lap);
 function dropFriend(x, y) {
   if (G.friends.length + G.fdrops.length >= FRIEND_MAX) return;
@@ -1710,16 +1710,31 @@ function updateFriends(dt) {
     if (dd < 170) { d.x += dx / dd * 260 * dt; d.y += dy / dd * 260 * dt; }
     if (dd < p.r + 16) {
       d.dead = true; const F = FRIENDS[d.kind];
-      G.friends.push({ kind: d.kind, cd: 1, hop: 1 });
-      G.toast = { txt: `A ${F.name.toUpperCase()} JOINED YOU!`, sub: F.desc + '. Up to four can ride along.', life: 3, max: 3 };
+      G.friends.push({ kind: d.kind, cd: 1, hop: 1, x: d.x, y: d.y, face: p.face || 1, walk: 0 });
+      G.toast = { txt: `A ${F.name.toUpperCase()} JOINED YOU!`, sub: F.desc + '. Up to four can follow you.', life: 3, max: 3 };
       [880, 1175, 1568].forEach((f, i) => later(i * 80, () => tone(f, 0.1, 'triangle', 0.05)));
       say('friend', 1, true); prog.friendsMet = (prog.friendsMet || 0) + 1; jobAdd('friends');
     }
   }
   G.fdrops = G.fdrops.filter(d => !d.dead);
+  // the trail: where the capybara has been, newest first, one point every few steps
+  const tr = G.trail || (G.trail = []);
+  if (!tr.length || Math.hypot(p.x - tr[0].x, p.y - tr[0].y) > 6) { tr.unshift({ x: p.x, y: p.y }); if (tr.length > 60) tr.length = 60; }
   G.friends.forEach((f, i) => {
+    // each friend heads for the point a fixed distance back along the trail (or straight behind, before there is one)
+    let want = FRIEND_GAP * (i + 1) + 6, tx = p.x - (p.face || 1) * want, ty = p.y, px = p.x, py = p.y;
+    for (const q of tr) {
+      const seg = Math.hypot(q.x - px, q.y - py);
+      if (seg >= want) { tx = px + (q.x - px) * want / seg; ty = py + (q.y - py) * want / seg; want = 0; break; }
+      want -= seg; px = q.x; py = q.y;
+    }
+    if (want > 0 && tr.length > 1) { tx = px; ty = py; }
+    if (f.x === undefined || Math.hypot(tx - f.x, ty - f.y) > 500) { f.x = tx; f.y = ty; f.face = p.face || 1; f.walk = 0; }
+    const mx = (tx - f.x) * Math.min(1, dt * 7), my = (ty - f.y) * Math.min(1, dt * 7);
+    f.x += mx; f.y += my; if (Math.abs(mx) > 0.25) f.face = Math.sign(mx);
+    const moving = Math.hypot(mx, my) > 22 * dt; f.walk = moving ? f.walk + dt * 11 : 0;
     f.hop = Math.max(0, f.hop - dt * 2.5); f.cd -= dt; if (f.cd > 0) return;
-    const [sx, sy] = FRIEND_SEATS[i], fx = p.x + (p.face || 1) * sx, fy = p.y + 18 + sy;
+    const fx = f.x, fy = f.y + 6;
     if (f.kind === 'duck') {
       const t = nearestFoes(1, 95)[0]; if (!t) { f.cd = 0.2; return; }
       f.cd = FRIENDS.duck.cd; f.hop = 0.6; hitAnt(t, friendDmg(9), 'friend'); burst(t.x, t.y, '#ffe14a', 4, 90, 2); tone(rand(1300, 1500), 0.03, 'triangle', 0.02, -600);
@@ -1740,12 +1755,19 @@ function updateFriends(dt) {
   }
   G.lobs = G.lobs.filter(l => !l.dead);
 }
-// the friends ride along, drawn in the capybara's own space so they flip and waddle with it
-function drawFriendsOn(bob) {
+// the friends walk on the ground behind the capybara: the ones further up the screen are drawn before it and the
+// ones further down after it, so they pass behind and in front of it properly. The blue tit flutters just off
+// the ground; the other two hop along.
+function drawFriends(front) {
+  const p = G.p;
   G.friends.forEach((f, i) => {
+    if (f.x === undefined || (f.y > p.y) !== front) return;
     const A = FRIEND_ART[f.kind], F = FRIENDS[f.kind]; if (!A || !A.img.naturalWidth) return;
-    const [sx, sy] = FRIEND_SEATS[i], h = F.h, w = h * A.w / A.h, lift = Math.sin((1 - f.hop) * Math.PI) * 5 * (f.hop > 0);
-    ctx.drawImage(A.img, sx - w / 2, sy - h / 2 + bob + Math.sin(G.t * 4 + i * 1.7) * 0.8 - lift, w, h);
+    const h = F.h * 1.35, w = h * A.w / A.h, fly = f.kind === 'bird', gy = f.y + 18;
+    const up = Math.sin((1 - f.hop) * Math.PI) * 9 * (f.hop > 0) + (fly ? 13 + Math.sin(G.t * 7 + i) * 2.5 : Math.abs(Math.sin(f.walk)) * 3.5);
+    ctx.fillStyle = 'rgba(0,0,0,0.24)'; ctx.beginPath(); ctx.ellipse(f.x, gy, w * (fly ? 0.3 : 0.4), 3, 0, 0, 6.283); ctx.fill();
+    ctx.save(); ctx.translate(f.x, gy - up); ctx.scale(f.face || 1, 1); if (!fly) ctx.rotate(Math.sin(f.walk) * 0.07);
+    ctx.drawImage(A.img, -w / 2, -h, w, h); ctx.restore();
   });
 }
 function drawFriendBits() {
@@ -3206,7 +3228,6 @@ function drawCapy() {
     drawGun(ctx, 'pistolier', p.tier, p.flash2 > 0, false); ctx.restore();
   }
   paintCapy(ctx, prog.skin, prog.hat, bob);
-  drawFriendsOn(bob);
   ctx.restore();
   // gun pivots on the paws (always aims, never upside down)
   ctx.save(); ctx.translate(face * PAW_X, PAW_Y + bob); ctx.rotate(p.aim); if (face < 0) ctx.scale(1, -1); ctx.translate(-(p.kick || 0) * 3, 0); // recoil
@@ -3813,7 +3834,9 @@ function draw() {
   for (const a of vis) if (a.burnT > 0) { const fx = a.x + Math.sin(G.t * 20 + a.x) * 2, fy = a.y - a.r * 0.4, fr = a.r * (0.4 + 0.15 * Math.sin(G.t * 25 + a.y)); ctx.moveTo(fx + fr, fy); ctx.arc(fx, fy, fr, 0, 6.283); }
   ctx.fill(); ctx.globalCompositeOperation = 'source-over';
   if (p.w.dragon) { ctx.strokeStyle = `rgba(255,130,40,${0.3 + 0.1 * Math.sin(G.t * 8)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, 100, 0, 6.283); ctx.stroke(); }
+  drawFriends(false);
   drawCapy();
+  drawFriends(true);
   drawSay();
   // sidekicks
   for (const r of G.rangs) {
@@ -4109,15 +4132,19 @@ function shareCard() {
     g.lineWidth = sz * 0.2; g.strokeStyle = '#1a1206'; g.strokeText(t, x, y, S - 60); g.fillStyle = fill; g.fillText(t, x, y, S - 60);
   };
   ot('CAPYBARA', S / 2, 150, 124, '#ffd23a'); ot('WITH A GUN', S / 2, 250, 90, '#ff9a1f');
-  // the capybara, six times its size in the game, with its gun and whoever is riding along
+  // the capybara, six times its size in the game, with its gun and whichever friends are with it
   g.save(); g.translate(300, 960); g.scale(6, 6);
+  const cardFriends = front => G.friends.forEach((f, i) => {
+    const A = FRIEND_ART[f.kind], [sx, sy] = FRIEND_SPOTS[i] || []; if (!A || !A.img.naturalWidth || sx === undefined || (sy > 0) !== front) return;
+    const h = FRIENDS[f.kind].h * 1.1, w = h * A.w / A.h;
+    g.fillStyle = 'rgba(0,0,0,0.26)'; g.beginPath(); g.ellipse(sx, sy, w * 0.4, 2.6, 0, 0, 6.283); g.fill();
+    g.drawImage(A.img, sx - w / 2, sy - h, w, h);
+  });
+  cardFriends(false);
   g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(0, 0, 20, 5, 0, 0, 6.283); g.fill();
   paintCapy(g, prog.skin, prog.hat, 0);
-  G.friends.forEach((f, i) => {
-    const A = FRIEND_ART[f.kind]; if (!A || !A.img.naturalWidth) return;
-    const [sx, sy] = FRIEND_SEATS[i], h = FRIENDS[f.kind].h, w = h * A.w / A.h; g.drawImage(A.img, sx - w / 2, sy - h / 2, w, h);
-  });
   g.save(); g.translate(PAW_X, PAW_Y - 18); g.rotate(-0.12); drawGun(g, p.weapon, p.tier, false, false); g.restore();
+  cardFriends(true);
   g.restore();
   // the numbers
   const X = 600, Y = 330, PW = 440, PH = 560;
@@ -4129,7 +4156,7 @@ function shareCard() {
   g.font = '800 28px Rubik, system-ui, sans-serif'; g.fillStyle = '#c9d3c2'; g.fillText('SURVIVED', X + PW / 2, Y + 236);
   const rows = [`${G.kills.toLocaleString()} enemies defeated`, `${G.bossKills} boss${G.bossKills === 1 ? '' : 'es'} beaten`,
     `Level ${p.level}` + (p.weapon !== 'pistol' ? ` \u00b7 ${p.evo || PATHS[p.weapon].name}` : ''), `Reached ${bio.name}`,
-    G.friends.length ? `${G.friends.length} animal friend${G.friends.length === 1 ? '' : 's'} aboard` : `Taken down by ${G.stats.killer}`];
+    G.friends.length ? `${G.friends.length} animal friend${G.friends.length === 1 ? '' : 's'} in tow` : `Taken down by ${G.stats.killer}`];
   g.font = '600 31px Rubik, system-ui, sans-serif'; g.fillStyle = '#ffffff';
   rows.forEach((r, i) => g.fillText(r, X + PW / 2, Y + 312 + i * 50, PW - 40));
   const host = GAME_URL.replace(/^https?:\/\//, '').replace(/\/$/, '');
