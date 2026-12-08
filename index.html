@@ -126,6 +126,8 @@ h2 { margin: 0; font: 38px/1 var(--display); text-wrap: balance; }
   h2 { font-size: 28px; }
   .scard img { width: auto; max-width: 100%; max-height: 38vh; margin: 0 auto; }
   .btn.rbtn { font-size: 17px; padding: 8px 14px; min-height: 40px; }
+  /* results: Play again and the other buttons come straight after the headline numbers; the run details follow */
+  #over .summary, #over .best { order: 1; }
 }
 .btn.bigplay { font-size: 44px; padding: 18px 64px; }
 /* "buy me a coffee" strip at the foot of the home screen, in the colours of the PetrieUK donation banner */
@@ -547,7 +549,7 @@ a.ibtn { text-decoration: none; display: inline-flex; align-items: center; justi
 const $ = id => document.getElementById(id);
 const cv = $('cv');
 let ctx = cv.getContext('2d'); // swapped briefly to an offscreen context while baking sprites
-const GAME_VERSION = '57';
+const GAME_VERSION = '58';
 // player settings: volumes, effects toggles and a low-graphics mode for older phones
 const SET = Object.assign({ music: 0.8, sfx: 1, shake: true, flash: true, numbers: true, low: false, hivis: false, big: false, buzz: true }, (() => { try { return JSON.parse(localStorage.getItem('capy-settings') || '{}'); } catch (e) { return {}; } })());
 const saveSet = () => { try { localStorage.setItem('capy-settings', JSON.stringify(SET)); } catch (e) {} };
