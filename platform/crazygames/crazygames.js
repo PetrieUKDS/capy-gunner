@@ -34,57 +34,73 @@
     game = g;
     call(s => s.game.loadingStop());
     const PLAYING = ['play', 'intro', 'bossdeath'];
-    let was = g.state, playing = false, sdkMute = false, adBusy = false;
+    let was = g.state, playing = false, sdkMute = false, forcedMute = false, adBusy = false, blurPause = false;
 
-    const applySettings = (st) => { sdkMute = !!(st && st.muteAudio); };
+    // the platform's mute setting wins over the in-game sound button; when it is switched back off, sound
+    // comes back only if it was this setting that silenced it
+    const applySettings = (st) => {
+      sdkMute = !!(st && st.muteAudio);
+      if (!sdkMute && forcedMute) { g.muted = false; forcedMute = false; }
+    };
     call(s => { applySettings(s.game.settings); s.game.addSettingsChangeListener(applySettings); });
 
-    // midgame ad between runs: after a game over, when the player leaves the results screen
-    function midgame(next) {
+    // A midgame ad between runs, only when the player presses "Play again" on the results screen: a natural
+    // break after a death. Never on the way to the menu (CrazyGames: no ads on navigation buttons). The new
+    // run is paused from the moment the ad is requested until it finishes or fails, and the sound is cut only
+    // while an ad is really playing.
+    function midgame() {
       if (!sdk || adBusy) return;
-      let pausedForAd = false;
+      let paused = false;
+      const hold = () => { if (g.state === 'play') { g.pause(true); paused = true; } };
       const done = () => {
         adBusy = false;
         if (g.AC && g.AC.state === 'suspended') g.AC.resume().catch(() => {});
-        if (pausedForAd && g.state === 'paused') g.pause(false);
+        if (paused && g.state === 'paused') g.pause(false);
       };
-      adBusy = true;
+      adBusy = true; hold();
       call(s => s.ad.requestAd('midgame', {
-        adStarted: () => {
-          if (next === 'play' && g.state === 'play') { g.pause(true); pausedForAd = true; }
-          if (g.AC) g.AC.suspend().catch(() => {});
-        },
+        adStarted: () => { hold(); if (g.AC) g.AC.suspend().catch(() => {}); },
         adFinished: done,
         adError: (e) => { log('ad not shown', e && e.code); done(); },
       }));
-      if (!sdk) adBusy = false;
+      if (!sdk) done();
     }
 
     setInterval(() => {
       const now = g.state;
-      if (sdkMute && !g.muted) g.muted = true; // the platform's mute wins over the in-game sound button
+      if (sdkMute && !g.muted) { g.muted = true; forcedMute = true; }
       const changed = now !== was;
-      if (changed && was === 'over') midgame(now); // the ad goes before the next run is reported
+      if (changed && was === 'over' && now === 'play') midgame(); // the ad goes before the next run is reported
       if (changed && now === 'bossdeath') call(s => s.game.happytime());
+      // The game pauses itself when the window loses focus. CrazyGames handles focus changes itself and asks
+      // not to be sent gameplayStop for them, so a pause that began without focus still counts as playing.
+      if (changed) blurPause = now === 'paused' && PLAYING.includes(was) && (document.hidden || !document.hasFocus());
       was = now;
       if (adBusy) return; // no gameplay events while an ad is up; the run is reported once it ends
-      const nowPlaying = PLAYING.includes(now);
+      const nowPlaying = PLAYING.includes(now) || (now === 'paused' && blurPause);
       if (nowPlaying !== playing) { playing = nowPlaying; call(s => nowPlaying ? s.game.gameplayStart() : s.game.gameplayStop()); }
     }, 150);
   };
 
-  // The game's "Not done yet?" revive (v52) asks for this. It plays a CrazyGames rewarded ad, with the game's
-  // sound suspended, and revives on adFinished. If no ad can be shown (adError, e.g. none to fill the slot) the
-  // player still gets the revive: they asked for it, and it isn't their fault there was nothing to watch.
-  window.__capyReviveAd = (done) => {
-    if (!sdk) { done(true); return; }
+  // The game's "Not done yet?" revive asks the page for this. It plays a CrazyGames rewarded ad, with the
+  // game's sound suspended while the ad is really playing, and reports true only when the ad finished. If no
+  // ad plays (adError: unfilled, adblock, ads disabled...) it reports false: CrazyGames' rule is that a failed
+  // ad must never be rewarded. The game then says no ad is available and leaves its other choices open.
+  //
+  // OFF for Basic Launch. Ads are disabled there, so every request would fail, and CrazyGames rejects games
+  // whose rewarded buttons do nothing. Set this to true for the Full Launch build, when ads are switched on.
+  const REWARDED_ADS = false;
+  if (REWARDED_ADS) window.__capyReviveAd = (done) => {
+    if (!sdk) { done(false); return; }
     let ac = null, settled = false;
     const finish = (ok) => { if (settled) return; settled = true; if (ac && ac.state === 'suspended') ac.resume().catch(() => {}); done(ok); };
-    call(s => s.ad.requestAd('rewarded', {
-      adStarted: () => { ac = game && game.AC; if (ac) ac.suspend().catch(() => {}); },
-      adFinished: () => finish(true),
-      adError: (e) => { log('rewarded ad not shown', e && e.code); finish(true); },
-    }));
+    try {
+      sdk.ad.requestAd('rewarded', {
+        adStarted: () => { ac = game && game.AC; if (ac) ac.suspend().catch(() => {}); },
+        adFinished: () => finish(true),
+        adError: (e) => { log('rewarded ad not shown', e && e.code); finish(false); },
+      });
+    } catch (e) { log('rewarded ad request failed', e); finish(false); }
   };
 
   function loadGame() {
@@ -102,7 +118,11 @@
         log('environment', S.environment);
       }
     } catch (e) { log('SDK unavailable, running without it', e && e.message); sdk = null; }
-    if (sdk) { routeSaves(); call(s => s.game.loadingStart()); }
+    if (sdk) {
+      routeSaves(); call(s => s.game.loadingStart());
+      // CrazyGames asks games to take the device type from the SDK, not from touch detection
+      try { const t = sdk.user.systemInfo.device.type; if (t) window.__cgTouch = t !== 'desktop'; } catch (e) { log('no device type from the SDK', e && e.message); }
+    }
     loadGame();
   }
   boot();

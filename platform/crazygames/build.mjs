@@ -36,6 +36,10 @@ let page = html.slice(0, open) + '<script src="https://sdk.crazygames.com/crazyg
 // 2. game.js patches
 game = patch(game, /const GAME_URL = '[^']*';/, `const GAME_URL = '${GAME_URL}';`, 'share link points at CrazyGames');
 game = patch(game, "'https://github.com/PetrieUKDS/capy-gunner/issues/new?title='", "'#?title='", 'bug-report URL goes nowhere (its links are hidden anyway)');
+// CrazyGames asks games to take the device type from the SDK rather than from touch detection; crazygames.js
+// reads it and leaves it in window.__cgTouch before the game loads
+game = patch(game, "const TOUCH = matchMedia('(pointer: coarse)').matches,",
+  "const TOUCH = typeof window.__cgTouch === 'boolean' ? window.__cgTouch : matchMedia('(pointer: coarse)').matches,", 'device type from the CrazyGames SDK');
 game = patch(game, /\r?\nrequestAnimationFrame\(frame\);\r?\n\}\)\(\);\s*$/,
   `
 // CrazyGames build only: hand the adapter (crazygames.js) what it needs to see and steer
@@ -59,6 +63,10 @@ page = patch(page, /<\/style>\r?\n<style>/, '</style>\n<style>/* CrazyGames buil
 // short frames, to keep Play in view.
 page = patch(page, '/* CrazyGames build */ ', `/* CrazyGames build */ @media (max-height: 520px) { #menu .card { padding: 16px 20px; gap: 10px; } #menu h1 { font-size: 40px; } }
 `, 'tighter menu on short frames');
+// CrazyGames asks for user-select: none with every prefix on the body (no double-tap magnifier or long-press menu)
+page = patch(page, '/* CrazyGames build */ ', '/* CrazyGames build */ body { -moz-user-select: none; -ms-user-select: none; -webkit-touch-callout: none; }\n', 'no text selection, every prefix');
+// Esc also leaves CrazyGames' fullscreen, so the controls list points at P (Esc still works)
+page = patch(page, '<div><b>Pause</b>P or Esc.</div>', '<div><b>Pause</b>Press P.</div>', 'pause hint without Esc');
 page = page.replace(/<link rel="manifest"[^>]*>\s*/g, '').replace(/<link rel="apple-touch-icon"[^>]*>\s*/g, '');
 
 // 4. write the build
