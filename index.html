@@ -115,6 +115,18 @@ h2 { margin: 0; font: 38px/1 var(--display); text-wrap: balance; }
 .scard { width: min(620px, 100%); }
 .scard img { width: 100%; height: auto; border-radius: 12px; border: 2px solid var(--line); display: block; }
 .fcard { width: min(440px, 100%); padding: 32px 24px; gap: 20px; }
+/* the revive choices are the same size, font and colour, so none is pushed over the others */
+.btn.rbtn { font-size: 20px; line-height: 1.2; padding: 12px 18px; min-height: 52px; width: 100%; justify-self: stretch; }
+.btn.rbtn:disabled { opacity: .45; cursor: default; }
+#revive .card { gap: 12px; }
+/* short frames (a phone on its side, the smallest CrazyGames frames): tighter cards, and the hot-spring picture
+   shrinks so its button stays on screen */
+@media (max-height: 520px) {
+  .card { padding: 16px 20px; gap: 10px; }
+  h2 { font-size: 28px; }
+  .scard img { width: auto; max-width: 100%; max-height: 38vh; margin: 0 auto; }
+  .btn.rbtn { font-size: 17px; padding: 8px 14px; min-height: 40px; }
+}
 .btn.bigplay { font-size: 44px; padding: 18px 64px; }
 /* "buy me a coffee" strip at the foot of the home screen, in the colours of the PetrieUK donation banner */
 .coffee { position: relative; overflow: hidden; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 4px; padding: 10px 14px 10px 8px;
@@ -414,9 +426,11 @@ a.ibtn { text-decoration: none; display: inline-flex; align-items: center; justi
 <div class="screen" id="revive" hidden>
   <div class="card fcard">
     <h2>Not done yet?</h2>
-    <p class="lede">Watch a short ad and the capybara gets back up at half health. Once per run.</p>
-    <button class="btn" id="reviveBtn" type="button">Watch ad to revive</button>
-    <button class="ibtn wbtn" id="reviveNo" type="button">No thanks</button>
+    <p class="lede">Get back up at half health, once per run. It's up to you: watch a short ad, spend coins, or call it a day.</p>
+    <button class="btn rbtn" id="reviveBtn" type="button">&#9654; Watch an ad to revive</button>
+    <button class="btn rbtn" id="reviveCoins" type="button">Revive for 150 coins</button>
+    <button class="btn rbtn" id="reviveNo" type="button">No thanks</button>
+    <p class="lede" id="reviveMsg" role="status" hidden></p>
   </div>
 </div>
 <div class="screen" id="spring" hidden>
@@ -533,7 +547,7 @@ a.ibtn { text-decoration: none; display: inline-flex; align-items: center; justi
 const $ = id => document.getElementById(id);
 const cv = $('cv');
 let ctx = cv.getContext('2d'); // swapped briefly to an offscreen context while baking sprites
-const GAME_VERSION = '56';
+const GAME_VERSION = '57';
 // player settings: volumes, effects toggles and a low-graphics mode for older phones
 const SET = Object.assign({ music: 0.8, sfx: 1, shake: true, flash: true, numbers: true, low: false, hivis: false, big: false, buzz: true }, (() => { try { return JSON.parse(localStorage.getItem('capy-settings') || '{}'); } catch (e) { return {}; } })());
 const saveSet = () => { try { localStorage.setItem('capy-settings', JSON.stringify(SET)); } catch (e) {} };
@@ -1842,23 +1856,37 @@ function hatVanish() {
 // Halo: a fatal hit brings you back once a run
 // A second chance for an ad. Only where the platform supplies window.__capyReviveAd (the CrazyGames build
 // does; petrieuk.co.uk has no ads, so it never sees this), only after the first 30 seconds, once a run.
+const REVIVE_COINS = 150;
 function offerRevive() {
-  state = 'revive'; $('revive').hidden = false; $('reviveBtn').disabled = false; $('reviveBtn').textContent = 'Watch ad to revive';
+  state = 'revive'; $('revive').hidden = false; $('reviveMsg').hidden = true;
+  $('reviveBtn').disabled = false; $('reviveBtn').innerHTML = '&#9654; Watch an ad to revive';
+  $('reviveCoins').textContent = `Revive for ${REVIVE_COINS} coins (you have ${prog.coins})`; $('reviveCoins').disabled = prog.coins < REVIVE_COINS;
   setTimeout(() => $('reviveBtn').focus({ preventScroll: true }), 50);
 }
+function doRevive() {
+  const p = G.p; G.adRevived = true; $('revive').hidden = true; state = 'play'; last = performance.now();
+  p.hp = Math.round(p.maxHp * 0.5); p.safeT = 2.5; p.hop = 1;
+  G.banner = { txt: 'BACK ON YOUR FEET!', life: 2.2 }; G.flash = 0.5; G.flashCol = '255,245,190';
+  for (const t of nearestFoes(200, 340)) if (!t.boss) { const d = Math.hypot(t.x - p.x, t.y - p.y) || 1; t.x += (t.x - p.x) / d * 160; t.y += (t.y - p.y) / d * 160; t.frozen = Math.max(t.frozen || 0, 1.2); }
+  G.parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.5, max: 0.5, ring: 340 }); tone(990, 0.5, 'sine', 0.07, 400); say('spring', 1, true);
+}
 function takeRevive() {
-  if (state !== 'revive') return;
-  G.adRevived = true; $('reviveBtn').disabled = true; $('reviveBtn').textContent = 'Loading ad...';
+  if (state !== 'revive' || $('reviveBtn').disabled) return;
+  ['reviveBtn', 'reviveCoins', 'reviveNo'].forEach(id => $(id).disabled = true); $('reviveBtn').textContent = 'Loading ad...';
   window.__capyReviveAd(ok => {
-    $('revive').hidden = true; if (!G || state !== 'revive') return;
-    if (!ok) { gameOver(); return; }
-    const p = G.p; state = 'play'; last = performance.now(); p.hp = Math.round(p.maxHp * 0.5); p.safeT = 2.5; p.hop = 1;
-    G.banner = { txt: 'BACK ON YOUR FEET!', life: 2.2 }; G.flash = 0.5; G.flashCol = '255,245,190';
-    for (const t of nearestFoes(200, 340)) if (!t.boss) { const d = Math.hypot(t.x - p.x, t.y - p.y) || 1; t.x += (t.x - p.x) / d * 160; t.y += (t.y - p.y) / d * 160; t.frozen = Math.max(t.frozen || 0, 1.2); }
-    G.parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.5, max: 0.5, ring: 340 }); tone(990, 0.5, 'sine', 0.07, 400); say('spring', 1, true);
+    if (!G || state !== 'revive') return;
+    if (ok) { doRevive(); return; }
+    // no ad played, so no revive from it: say so, and leave the coins and "No thanks" choices open
+    $('reviveBtn').textContent = 'No ad available'; $('reviveNo').disabled = false; $('reviveCoins').disabled = prog.coins < REVIVE_COINS;
+    $('reviveMsg').textContent = 'No ad is available right now. Try again on a later run.'; $('reviveMsg').hidden = false;
+    $('reviveNo').focus({ preventScroll: true });
   });
 }
-function skipRevive() { if (state !== 'revive') return; $('revive').hidden = true; gameOver(); }
+function coinRevive() {
+  if (state !== 'revive' || prog.coins < REVIVE_COINS) return;
+  prog.coins -= REVIVE_COINS; saveProg(); doRevive();
+}
+function skipRevive() { if (state !== 'revive' || $('reviveNo').disabled) return; $('revive').hidden = true; gameOver(); }
 function hatRevive() {
   const p = G.p; G.hatUsed = true; p.hp = p.maxHp; p.safeT = 2.5; G.banner = { txt: 'GUARDIAN ANGEL!', life: 2.2 }; G.flash = 0.6; G.flashCol = '255,245,190';
   for (const t of nearestFoes(200, 340)) { if (!t.boss) { const d = Math.hypot(t.x - p.x, t.y - p.y) || 1; t.x += (t.x - p.x) / d * 140; t.y += (t.y - p.y) / d * 140; t.frozen = Math.max(t.frozen || 0, 1.2); } }
@@ -4376,7 +4404,7 @@ const toMenu = () => { state = 'menu'; ['paused', 'over', 'hud', 'strikeBtn', 'b
 $('playBtn').onclick = () => start(prog.diff); $('againBtn').onclick = () => start(G.mode); $('dailyBtn').onclick = () => start('daily'); $('weeklyBtn').onclick = () => start('weekly');
 $('overMenu').onclick = toMenu;
 $('springBtn').onclick = closeSpring;
-$('reviveBtn').onclick = takeRevive; $('reviveNo').onclick = skipRevive;
+$('reviveBtn').onclick = takeRevive; $('reviveCoins').onclick = coinRevive; $('reviveNo').onclick = skipRevive;
 // first visit: one big Play button instead of the full menu, straight into a Normal run.
 // The menu (modes, challenges, wardrobe and so on) appears once that first run ends.
 function firstGo() { if ($('firstPlay').hidden) return; audio(); start('normal'); }
