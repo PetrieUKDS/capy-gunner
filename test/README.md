@@ -14,4 +14,6 @@ Options: `--mode easy|normal|nightmare|daily|weekly`, `--path gunner|pistolier|s
 - `bots.mjs`: the players (`novice`, `average`, `good`, `expert`) and `playRun(g, options)`.
 - `swarm.mjs`: runs many at once.
 
+Quick checks to run before a release: `node shop.mjs`, `node menus.mjs`, `node hats.mjs`, `node status.mjs` (stuns and burns).
+
 The bots are not people. Trust them for bugs and for comparing one version with another, not for exact survival times. The novice and average bots play worse than most people, and the expert about as well as a good one.

@@ -561,7 +561,7 @@ a.ibtn { text-decoration: none; display: inline-flex; align-items: center; justi
 const $ = id => document.getElementById(id);
 const cv = $('cv');
 let ctx = cv.getContext('2d'); // swapped briefly to an offscreen context while baking sprites
-const GAME_VERSION = '60';
+const GAME_VERSION = '61';
 // player settings: volumes, effects toggles and a low-graphics mode for older phones
 const SET = Object.assign({ music: 0.8, sfx: 1, shake: true, flash: true, numbers: true, low: false, hivis: false, big: false, buzz: true }, (() => { try { return JSON.parse(localStorage.getItem('capy-settings') || '{}'); } catch (e) { return {}; } })());
 const saveSet = () => { try { localStorage.setItem('capy-settings', JSON.stringify(SET)); } catch (e) {} };
@@ -1364,7 +1364,25 @@ function splat(a) {
   const max = SET.low ? 25 : 70; if (G.splats.length >= max) G.splats.shift();
   const r = a.r * rand(0.9, 1.25), blobs = [];
   for (let i = 0; i < 5; i++) { const t = rand(0, 6.283), d = rand(0.2, 0.75) * r; blobs.push([Math.cos(t) * d, Math.sin(t) * d * 0.7, rand(0.35, 0.6) * r]); }
-  G.splats.push({ x: a.x, y: a.y, blobs, col: a.metal ? '#14171c' : a.spit ? '#6f9a18' : '#2e1c0e', life: 12 });
+  G.splats.push({ x: a.x, y: a.y, blobs, col: a.frozen > 0 && a.stunK === 'ice' ? '#86bdd6' : a.burnT > 0 ? '#120d0a' : a.metal ? '#14171c' : a.spit ? '#6f9a18' : '#2e1c0e', life: 12 });
+}
+// every stun stops an ant the same way, but looks like what did it: 'ice' (a block of ice that cracks and
+// shatters), 'zap' (sparks crawling over it) or 'daze' (stars round its head). Ice wins over the other two.
+function stun(a, secs, kind) {
+  const on = a.frozen > 0; if (!on || (a.stunK !== kind && a.stunK !== 'ice')) { a.stunK = kind; a.stunAt = G.t; }
+  a.frozen = Math.max(a.frozen || 0, secs);
+}
+function iceShatter(a, n) {
+  n = Math.min(SET.low ? 2 : n, 420 - G.parts.length);
+  for (let i = 0; i < n; i++) { const t = rand(0, 6.283), v = rand(70, 210), l = rand(0.3, 0.55);
+    G.parts.push({ x: a.x + Math.cos(t) * a.r * 0.8, y: a.y + Math.sin(t) * a.r * 0.8, vx: Math.cos(t) * v, vy: Math.sin(t) * v - 40, life: l, max: l, shard: true, rot: t, turn: rand(-14, 14), size: rand(0.25, 0.55) * a.r + 2 }); }
+}
+// sparks and wisps of smoke coming off something on fire
+function burnWisps(a, dt) {
+  const R = a.boss ? a.r * 1.3 : a.r, rate = a.boss ? 14 : 3; if (SET.low || G.parts.length > 380 || Math.random() > dt * rate) return;
+  const x = a.x + rand(-0.8, 0.8) * R, y = a.y - bossUp(a) - R * rand(0.3, 1.1), l = rand(0.45, 0.8);
+  if (Math.random() < 0.65) G.parts.push({ x, y, vx: rand(-22, 22), vy: rand(-90, -50), life: l, max: l, ember: true, fr: 0.97 });
+  else G.parts.push({ x, y: y - R * 0.6, vx: rand(-10, 10), vy: rand(-45, -25), life: l, max: l, smoke: true, size: rand(3, 5.5), fr: 0.98 });
 }
 function burst(x, y, col, n, spd = 160, size = 3) {
   n = Math.min(SET.low ? Math.ceil(n * 0.4) : n, 500 - G.parts.length);
@@ -1425,6 +1443,10 @@ function killAnt(a, src) {
   } else {
     G.gems.push({ x: a.x, y: a.y, v: a.xp, spin: Math.random() * 6, z: 0, vz: rand(90, 150), sx: rand(-45, 45), sy: rand(-45, 45) }); // pops out with a bounce
     splat(a);
+    if (a.frozen > 0 && a.stunK === 'ice') iceShatter(a, 7);
+    else if (a.burnT > 0 && !SET.low) for (let i = 0; i < 4 && G.parts.length < 400; i++) { // goes up in a puff of smoke and sparks
+      const l = rand(0.4, 0.75), smoke = i < 2; G.parts.push({ x: a.x + rand(-6, 6), y: a.y - rand(0, 8), vx: rand(-45, 45), vy: rand(-90, -30), life: l, max: l, smoke, ember: !smoke, size: rand(5, 8), fr: 0.96 });
+    }
     if (Math.random() < (G.hat === 'chef' ? 0.018 : 0.012)) G.melons.push({ x: a.x, y: a.y });
     if (a.elite) {
       G.stats.elites++;
@@ -1510,7 +1532,7 @@ function usePickup(kind) {
   const p = G.p; buzz(25);
   if (kind === 'magnet') { for (const g of G.gems.concat(G.melons)) { g.pull = true; g.fast = true; } G.banner = { txt: 'SEED MAGNET!', life: 1.4 }; [700, 900, 1100].forEach((f, i) => later(i * 60, () => tone(f, 0.1, 'sine', 0.05, 200))); }
   else if (kind === 'freeze') {
-    for (const a of G.ants) if (!a.boss && !a.proxy && Math.abs(a.x - p.x) < VW / 2 + 120 && Math.abs(a.y - p.y) < VH / 2 + 120) a.frozen = 4;
+    for (const a of G.ants) if (!a.boss && !a.proxy && Math.abs(a.x - p.x) < VW / 2 + 120 && Math.abs(a.y - p.y) < VH / 2 + 120) stun(a, 4, 'ice');
     G.banner = { txt: 'FREEZE!', life: 1.4 }; G.flash = 0.45; G.flashCol = '170,225,255'; tone(1800, 0.4, 'sine', 0.05, -1400); noise(0.3, 0.08, 5000);
   } else { p.rageT = 10; G.banner = { txt: 'RAGE! DOUBLE DAMAGE', life: 1.6 }; tone(110, 0.4, 'sawtooth', 0.08, 220); }
 }
@@ -1859,14 +1881,14 @@ function hatCast(hat) {
   }
   if (hat === 'pirate') { if (G.xmark) return false; const a = rand(0, 6.283), d = rand(170, 260); G.xmark = { x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, life: 30 }; G.banner = { txt: 'X MARKS THE SPOT!', life: 1.6 }; return true; }
   if (hat === 'viking') {
-    for (const t of nearestFoes(200, 340)) { if (!t.boss) { const d = Math.hypot(t.x - p.x, t.y - p.y) || 1; t.x += (t.x - p.x) / d * 120; t.y += (t.y - p.y) / d * 120; t.frozen = Math.max(t.frozen || 0, 0.7); } }
+    for (const t of nearestFoes(200, 340)) { if (!t.boss) { const d = Math.hypot(t.x - p.x, t.y - p.y) || 1; t.x += (t.x - p.x) / d * 120; t.y += (t.y - p.y) / d * 120; stun(t, 0.7, 'daze'); } }
     G.parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.4, max: 0.4, ring: 320 }); tone(110, 0.55, 'sawtooth', 0.09, 40); G.shake = Math.max(G.shake, 8); hatSay('WAR HORN!'); return true;
   }
   if (hat === 'propeller') { G.hatFly = 3; p.safeT = Math.max(p.safeT, 3); tone(300, 0.5, 'sawtooth', 0.04, 500); hatSay('LIFT OFF!'); return true; }
   if (hat === 'wizard') {
     const spell = Math.floor(Math.random() * 3);
     if (spell === 0) { const t = G.boss && !G.boss.dead && !G.boss.under ? G.boss : nearestFoes(30, 520).sort((a, b) => b.hp - a.hp)[0]; if (!t) return false; explode(t.x, t.y, 130, hatHit(5), 'hat'); hatSay('METEOR!'); }
-    else if (spell === 1) { for (const t of nearestFoes(200, 380)) { t.chill = Math.max(t.chill || 0, 2); if (!t.boss) t.frozen = Math.max(t.frozen || 0, 1.2); } G.parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.4, max: 0.4, ring: 360 }); tone(1200, 0.25, 'sine', 0.04, -700); hatSay('FROST NOVA!'); }
+    else if (spell === 1) { for (const t of nearestFoes(200, 380)) { t.chill = Math.max(t.chill || 0, 2); if (!t.boss) stun(t, 1.2, 'ice'); } G.parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.4, max: 0.4, ring: 360 }); tone(1200, 0.25, 'sine', 0.04, -700); hatSay('FROST NOVA!'); }
     else { const heal = Math.round(p.maxHp * 0.12); p.hp = Math.min(p.maxHp, p.hp + heal); G.texts.push({ x: p.x, y: p.y - 30, txt: '+' + heal, life: 1, heal: true }); sfx.eat(); hatSay('HEALING LIGHT!'); }
     return true;
   }
@@ -1903,7 +1925,7 @@ function hatTick(dt) {
 // Top Hat: dodge the bite, puff of smoke, reappear away from the crowd with everything close stunned
 function hatVanish() {
   const p = G.p, foes = nearestFoes(12, 200); let dx = 0, dy = 0;
-  for (const t of foes) { dx += p.x - t.x; dy += p.y - t.y; if (!t.boss) t.frozen = Math.max(t.frozen || 0, 1); }
+  for (const t of foes) { dx += p.x - t.x; dy += p.y - t.y; if (!t.boss) stun(t, 1, 'daze'); }
   const a = dx || dy ? Math.atan2(dy, dx) : rand(0, 6.283);
   burst(p.x, p.y, '#b9a7d9', SET.low ? 8 : 20, 200, 6);
   p.x += Math.cos(a) * 170; p.y += Math.sin(a) * 170; p.safeT = 0.8; G.hatCd = 15;
@@ -1926,7 +1948,7 @@ function standUp() { // back up at half health, with a moment's peace
   const p = G.p;
   p.hp = Math.round(p.maxHp * 0.5); p.safeT = 2.5; p.hop = 1;
   G.banner = { txt: 'BACK ON YOUR FEET!', life: 2.2 }; G.flash = 0.5; G.flashCol = '255,245,190';
-  for (const t of nearestFoes(200, 340)) if (!t.boss) { const d = Math.hypot(t.x - p.x, t.y - p.y) || 1; t.x += (t.x - p.x) / d * 160; t.y += (t.y - p.y) / d * 160; t.frozen = Math.max(t.frozen || 0, 1.2); }
+  for (const t of nearestFoes(200, 340)) if (!t.boss) { const d = Math.hypot(t.x - p.x, t.y - p.y) || 1; t.x += (t.x - p.x) / d * 160; t.y += (t.y - p.y) / d * 160; stun(t, 1.2, 'daze'); }
   G.parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.5, max: 0.5, ring: 340 }); tone(990, 0.5, 'sine', 0.07, 400); say('spring', 1, true);
 }
 function takeRevive() {
@@ -1948,7 +1970,7 @@ function coinRevive() {
 function skipRevive() { if (state !== 'revive' || $('reviveNo').disabled) return; $('revive').hidden = true; gameOver(); }
 function hatRevive() {
   const p = G.p; G.hatUsed = true; p.hp = p.maxHp; p.safeT = 2.5; G.banner = { txt: 'GUARDIAN ANGEL!', life: 2.2 }; G.flash = 0.6; G.flashCol = '255,245,190';
-  for (const t of nearestFoes(200, 340)) { if (!t.boss) { const d = Math.hypot(t.x - p.x, t.y - p.y) || 1; t.x += (t.x - p.x) / d * 140; t.y += (t.y - p.y) / d * 140; t.frozen = Math.max(t.frozen || 0, 1.2); } }
+  for (const t of nearestFoes(200, 340)) { if (!t.boss) { const d = Math.hypot(t.x - p.x, t.y - p.y) || 1; t.x += (t.x - p.x) / d * 140; t.y += (t.y - p.y) / d * 140; stun(t, 1.2, 'daze'); } }
   G.parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.5, max: 0.5, ring: 340 }); tone(990, 0.5, 'sine', 0.07, 400);
 }
 // Party Hat: every upgrade pops
@@ -1992,7 +2014,7 @@ function updateSuper(dt) {
         if (k > 0 && cur) { const alt = nearest(p.x + rand(-160, 160), p.y + rand(-160, 160), w.range, null); if (alt) cur = alt; }
         for (let n = 0; cur && n < w.chain; n++) {
           const t = cur.proxy || cur; hit.add(t); pts.push({ x: cur.x, y: cur.y }); hitAnt(t, w.dmg * tf, 'tesla');
-          if (w.stun && !t.boss && !t.dead) t.frozen = Math.max(t.frozen || 0, w.stun);
+          if (w.stun && !t.boss && !t.dead) stun(t, w.stun, 'zap');
           cur = nearest(cur.x, cur.y, 150 * (w.bolts > 1 ? 1.4 : 1), hit);
         }
         if (pts.length > 1) { any = true; G.zaps.push({ pts: jag(pts), life: 0.18 }); }
@@ -2016,7 +2038,7 @@ function updateSuper(dt) {
       near(p.x, p.y, w.radius + 40, a => {
         if (a.dead) return; const t = a.proxy || a; if (seen.has(t) || (a.x - p.x) ** 2 + (a.y - p.y) ** 2 > (w.radius + a.r) ** 2) return; seen.add(t);
         const cold = (t.chill > 0 || t.frozen > 0) ? w.shatter : 1; hitAnt(t, w.dmg * tf * cold, 'frost');
-        if (!t.dead) { t.chill = Math.max(t.chill || 0, w.slowT); if (w.freeze && !t.boss) t.frozen = Math.max(t.frozen || 0, w.freeze); }
+        if (!t.dead) { t.chill = Math.max(t.chill || 0, w.slowT); if (w.freeze && !t.boss) stun(t, w.freeze, 'ice'); }
       });
       for (let i = 0; i < 14 && G.parts.length < 520; i++) { const a = rand(0, 6.283), sp = rand(120, 260); G.parts.push({ x: p.x, y: p.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.45, max: 0.45, col: '#cfefff', size: rand(2, 4) }); }
     }
@@ -2704,9 +2726,9 @@ function update(dt) {
       if (a.shieldMax) { a.shieldT += dt; if (a.shieldT > 4) a.shield = Math.min(a.shieldMax, a.shield + a.shieldMax * 0.5 * dt); }
       if (a.elite === 'speed' && (a.histT -= dt) <= 0) { a.histT = 0.05; a.hist.unshift({ x: a.x, y: a.y, a: a.a, walk: a.walk }); if (a.hist.length > 4) a.hist.pop(); }
     }
-    if (a.burnT > 0) { a.burnT -= dt; a.burnAcc += a.burnDps * dt; if (a.burnAcc >= 2) { const d = a.burnAcc; a.burnAcc = 0; hitAnt(a, d, 'burn'); if (a.dead) continue; } }
+    if (a.burnT > 0) { burnWisps(a, dt); a.burnT -= dt; a.burnAcc += a.burnDps * dt; if (a.burnAcc >= 2) { const d = a.burnAcc; a.burnAcc = 0; hitAnt(a, d, 'burn'); if (a.dead) continue; } }
     if (a.chill > 0) a.chill -= dt;
-    if (a.frozen > 0) { a.frozen -= dt; continue; } // frozen solid: no moving, no biting
+    if (a.frozen > 0) { a.frozen -= dt; if (a.frozen <= 0 && a.stunK === 'ice') iceShatter(a, 4); continue; } // frozen solid: no moving, no biting
     if (a.charm > 0) { a.charm -= dt; charmStep(a, dt); continue; } // turned by the Antennae hat
     const dx = p.x - a.x, dy = p.y - a.y, d = Math.hypot(dx, dy) || 1;
     if (a.boss) { bossUpdate(a, dt, p, dx, dy, d); bite(a, p, dt); continue; }
@@ -3030,6 +3052,17 @@ function antSprites(type) {
   }
   ctx = main; return sprites[type] = out;
 }
+// the same sprites frosted blue (2) or charred with a hot edge (3), made the first time a type needs them
+function tintSprites(type, v) {
+  const set = antSprites(type); if (set[v]) return set[v];
+  return set[v] = set[0].map(src => {
+    const c = document.createElement('canvas'), n = c.width = c.height = src.width, g = c.getContext('2d');
+    g.drawImage(src, 0, 0); g.globalCompositeOperation = 'source-atop';
+    if (v === 2) { const gr = g.createLinearGradient(0, n * 0.25, 0, n * 0.75); gr.addColorStop(0, 'rgba(205,238,255,0.5)'); gr.addColorStop(1, 'rgba(50,130,215,0.5)'); g.fillStyle = gr; }
+    else { const gr = g.createRadialGradient(n / 2, n / 2, n * 0.05, n / 2, n / 2, n * 0.42); gr.addColorStop(0, 'rgba(28,14,8,0.6)'); gr.addColorStop(0.55, 'rgba(120,34,8,0.5)'); gr.addColorStop(1, 'rgba(255,120,30,0.75)'); g.fillStyle = gr; }
+    g.fillRect(0, 0, n, n); return c;
+  });
+}
 // procedural legs underneath, the painted body on top; hit-flash frames tint the body white
 function paintAntArt(a, art, size) {
   const r = a.r, k = SPR_SC, flash = a.hitT > 0, bw = r * ANT_L, bh = bw * art.h / art.w;
@@ -3061,10 +3094,15 @@ function paintAntArt(a, art, size) {
 }
 function drawAnt(a, k, ox, oy, sc = 1) {
   const w = ((a.walk % 6.283) + 6.283) % 6.283, i = Math.floor(w / 6.283 * ANT_FRAMES) % ANT_FRAMES;
-  const c = Math.cos(a.a) * k, s = Math.sin(a.a) * k, sz = a.r * 4 * sc;
+  const held = a.frozen > 0 && a.stunK, ice = held === 'ice', sz = a.r * 4 * sc;
+  let ang = a.a, x = a.x, y = a.y;
+  if (held === 'daze') ang += Math.sin(G.t * 9 + a.r + a.walk) * 0.16; // swaying on its feet
+  else if (held === 'zap') { const j = Math.floor(G.t * 24) + a.walk; x += Math.sin(j * 7.3) * 1.3; y += Math.cos(j * 5.1) * 1.3; }
+  else if (ice && a.frozen < 0.5) x += Math.sin(G.t * 60) * 1.2; // about to break out
+  const c = Math.cos(ang) * k, s = Math.sin(ang) * k, v = a.hitT > 0 ? 1 : ice || a.chill > 0 ? 2 : a.burnT > 0 ? 3 : 0;
   // heading left: mirror instead of turning the sprite upside down (the painted art has a top side)
-  if (c < 0) ctx.setTransform(c, s, s, -c, ox + a.x * k, oy + a.y * k); else ctx.setTransform(c, s, -s, c, ox + a.x * k, oy + a.y * k);
-  ctx.drawImage(antSprites(a.type)[a.hitT > 0 ? 1 : 0][i], -sz / 2, -sz / 2, sz, sz);
+  if (c < 0) ctx.setTransform(c, s, s, -c, ox + x * k, oy + y * k); else ctx.setTransform(c, s, -s, c, ox + x * k, oy + y * k);
+  ctx.drawImage((v > 1 ? tintSprites(a.type, v) : antSprites(a.type)[v])[i], -sz / 2, -sz / 2, sz, sz);
 }
 function paintAnt(a, k, ox, oy, detail) {
   const r = a.r, flash = a.hitT > 0, c = Math.cos(a.a) * k, s = Math.sin(a.a) * k;
@@ -3391,6 +3429,97 @@ const FLAME_SPR = ['255,250,225', '255,205,80', '255,125,30', '205,45,20'].map(c
   gr.addColorStop(0, `rgba(${col},0.7)`); gr.addColorStop(0.35, `rgba(${col},0.4)`); gr.addColorStop(1, `rgba(${col},0)`);
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c;
 });
+/* Stun and burn: every shape is baked once, so a whole swarm on fire is only a few drawImage calls per ant */
+const bake = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.lineJoin = g.lineCap = 'round'; fn(g); return c; };
+// a tongue of flame, licking through 10 frames; its foot is at (32, 80) in a 64 x 88 picture
+const FIRE_N = 10, FIRE_SPR = Array.from({ length: FIRE_N }, (_, i) => bake(64, 88, g => {
+  const p = i / FIRE_N * 6.283; g.translate(32, 80);
+  for (const [q, col, ph] of [[1, '#d9310f', 0], [0.8, '#ff7a1c', 0.5], [0.56, '#ffc531', 1], [0.3, '#fff6cf', 1.5]]) {
+    const tip = Math.sin(p + ph) * 8 * q, top = -(64 + 7 * Math.sin(p * 2 + ph)) * q, l = Math.sin(p + ph + 2) * 4 * q, r = Math.sin(p + ph + 4) * 4 * q;
+    g.fillStyle = col; g.beginPath(); g.moveTo(0, 5 * q);
+    g.bezierCurveTo(-20 * q, 5 * q, -27 * q, -14 * q, -20 * q + l, -34 * q); // left lick
+    g.quadraticCurveTo(-14 * q, -24 * q, -9 * q, -27 * q);
+    g.bezierCurveTo(-10 * q, -42 * q, tip - 2 * q, -48 * q, tip, top);      // the tall one
+    g.bezierCurveTo(tip + 5 * q, -48 * q, 12 * q, -40 * q, 11 * q, -24 * q);
+    g.quadraticCurveTo(15 * q, -26 * q, 20 * q + r, -42 * q * (0.85 + 0.12 * Math.sin(p + 1))); // right lick
+    g.bezierCurveTo(28 * q, -14 * q, 20 * q, 5 * q, 0, 5 * q); g.fill();
+  }
+}));
+// a block of ice, whole (0) and cracked (1); its middle is at (64, 64) and it is about 100 across
+const ICE_SPR = [0, 1].map(cracked => bake(128, 128, g => {
+  g.translate(64, 64);
+  const out = [[-20, -50], [18, -53], [45, -26], [50, 12], [30, 42], [-10, 47], [-42, 34], [-51, -4], [-43, -32]], inn = out.map(([x, y]) => [x * 0.62 - 3, y * 0.6 - 5]), n = out.length;
+  const poly = pts => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); };
+  // splinters round the foot
+  for (const [x, y, w, h] of [[-44, 46, 12, 34], [-24, 54, 10, 20], [30, 53, 11, 24], [47, 45, 12, 38]]) { poly([[x - w, y], [x + x * 0.12, y - h], [x + w, y]]); g.fillStyle = 'rgba(190,232,252,0.9)'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); }
+  poly(out); g.fillStyle = 'rgba(120,195,240,0.2)'; g.fill();
+  out.forEach((o, i) => { const j = (i + 1) % n; poly([o, out[j], inn[j], inn[i]]); const lit = -(o[1] + out[j][1]) / 106 - (o[0] + out[j][0]) / 260; g.fillStyle = lit > 0 ? `rgba(255,255,255,${0.1 + 0.4 * Math.min(1, lit)})` : `rgba(40,120,190,${0.12 + 0.3 * Math.min(1, -lit)})`; g.fill(); });
+  g.strokeStyle = 'rgba(255,255,255,0.45)'; g.lineWidth = 1.5; poly(inn); g.stroke();
+  poly(out); g.strokeStyle = 'rgba(38,104,160,0.75)'; g.lineWidth = 6; g.stroke(); g.strokeStyle = '#eefaff'; g.lineWidth = 3; g.stroke();
+  g.lineWidth = 5; g.strokeStyle = 'rgba(255,255,255,0.85)'; g.beginPath(); g.moveTo(-29, -18); g.lineTo(-17, -34); g.moveTo(-24, -5); g.lineTo(-20, -10); g.stroke();
+  if (cracked) for (const [w, col] of [[5, 'rgba(30,90,145,0.6)'], [2, '#fff']]) {
+    g.lineWidth = w; g.strokeStyle = col; g.beginPath();
+    for (const l of [[[4, -2], [14, -18], [10, -30], [18, -53]], [[4, -2], [22, 6], [30, 2], [50, 12]], [[4, -2], [-8, 12], [-4, 26], [-10, 47]], [[4, -2], [-16, -8], [-28, 0], [-51, -4]], [[14, -18], [28, -20], [45, -26]]]) l.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+    g.stroke();
+  }
+}));
+// sparks crawling over a body, six frames, about 100 across
+const SPARK_N = 6, SPARK_SPR = Array.from({ length: SPARK_N }, (_, f) => bake(128, 128, g => {
+  const h = i => { const v = Math.sin((f * 31 + i) * 127.1) * 43758.5; return v - Math.floor(v); };
+  g.translate(64, 64); g.beginPath();
+  for (let b = 0; b < 4; b++) {
+    const a0 = (b + h(b)) * 1.57, a1 = a0 + 1.5 + h(b + 9) * 1.4, sg = 6;
+    for (let i = 0; i <= sg; i++) { const t = a0 + (a1 - a0) * i / sg, d = 16 + 40 * h(b * 13 + i + 20); g[i ? 'lineTo' : 'moveTo'](Math.cos(t) * d, Math.sin(t) * d * 0.85); }
+    g.lineTo(Math.cos(a1) * 60, Math.sin(a1) * 54);
+  }
+  g.strokeStyle = 'rgba(40,120,255,0.35)'; g.lineWidth = 11; g.stroke(); g.strokeStyle = '#4ad8ff'; g.lineWidth = 5.5; g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 2.4; g.stroke();
+}));
+const STAR_SPR = bake(40, 40, g => { g.translate(20, 20); g.beginPath(); for (let i = 0; i < 10; i++) { const t = -1.571 + i * 0.6283, d = i % 2 ? 7 : 15; g.lineTo(Math.cos(t) * d, Math.sin(t) * d); } g.closePath(); g.strokeStyle = '#5a3208'; g.lineWidth = 6; g.stroke(); g.fillStyle = '#ffd93b'; g.fill(); g.fillStyle = '#fff3b0'; g.beginPath(); g.arc(-3, -4, 3, 0, 6.283); g.fill(); });
+const SNOW_SPR = bake(32, 32, g => { g.translate(16, 16); g.beginPath(); for (let i = 0; i < 6; i++) { g.save(); g.rotate(i * 1.0472); g.moveTo(0, 0); g.lineTo(0, -12); g.moveTo(-4, -11); g.lineTo(0, -7); g.lineTo(4, -11); g.restore(); } g.strokeStyle = 'rgba(40,110,170,0.7)'; g.lineWidth = 5; g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 2.4; g.stroke(); });
+function drawStuns(vis) {
+  for (const a of vis) {
+    const r = a.r, held = a.frozen > 0 && a.stunK;
+    if (held === 'ice') {
+      const t = Math.min(1, (G.t - a.stunAt) / 0.18), z = r * 1.85 * (t < 1 ? 0.6 + 0.4 * t + 0.35 * Math.sin(t * 3.14) : 1); // snaps shut with a bounce
+      const sh = a.frozen < 0.5 ? Math.sin(G.t * 60) * 1.5 : 0, flip = a.walk % 1 > 0.5 ? -1 : 1;
+      ctx.save(); ctx.translate(a.x + sh, a.y); ctx.scale(flip, 1); ctx.drawImage(ICE_SPR[a.frozen < 0.7 && G.t - a.stunAt > 0.25 ? 1 : 0], -z * 1.28, -z * 1.28, z * 2.56, z * 2.56); ctx.restore();
+    } else if (held === 'zap') {
+      const z = r * 2.1, f = Math.floor(G.t * (SET.flash && !REDUCED ? 16 : 5) + a.walk * 3) % SPARK_N; ctx.drawImage(SPARK_SPR[f], a.x - z, a.y - z, z * 2, z * 2);
+    } else if (held === 'daze') {
+      const cy = a.y - r * 1.5 - 3, z = Math.max(5, Math.min(10, r * 0.55));
+      for (let i = 0; i < 3; i++) { const t = G.t * 5.5 + i * 2.094 + a.walk, q = z * (1 + 0.25 * Math.sin(t)); ctx.drawImage(STAR_SPR, a.x + Math.cos(t) * (r * 0.9 + 4) - q, cy + Math.sin(t) * (r * 0.3 + 2) - q, q * 2, q * 2); }
+    }
+    if (a.chill > 0 && held !== 'ice' && !SET.low) snowOn(a.x, a.y, r, 2, a.walk % 1);
+  }
+}
+// flakes drifting down past something slowed by frost
+function snowOn(x, y, r, n, ph) {
+  for (let i = 0; i < n; i++) { const t = (G.t * 0.8 + i / n + ph) % 1, z = Math.min(7, r * 0.4) + 1; ctx.globalAlpha = Math.sin(t * 3.14); ctx.drawImage(SNOW_SPR, x + Math.sin(i * 2.4 + ph * 6 + t * 3) * r * 1.2 - z, y - r * 1.3 + t * r * 2.2 - z, z * 2, z * 2); }
+  ctx.globalAlpha = 1;
+}
+// how far above its shadow a boss is drawn (matches each one's own drawing code)
+const bossUp = b => !b.alt ? 0 : b.kind === 'harpy' ? Math.max(0, b.alt - 130) : b.kind === 'skeeter' ? Math.max(0, b.alt - 60) : b.alt;
+function flameAt(x, y, h, ph) { const w = h * 0.73, f = Math.floor(G.t * 17 + ph) % FIRE_N; ctx.drawImage(FIRE_SPR[f], x - w / 2, y - h * 0.91, w, h); }
+function drawBurning(vis, bosses) {
+  const hot = vis.filter(a => a.burnT > 0), lit = bosses.filter(b => b.burnT > 0 && !b.under && !b.dead);
+  if (!SET.low && hot.length + lit.length) { // firelight on the ground and the body
+    ctx.globalCompositeOperation = 'lighter';
+    for (const a of hot.concat(lit)) { const r = a.r * (2.3 + 0.2 * Math.sin(G.t * 13 + a.walk)), y = a.y - bossUp(a); ctx.globalAlpha = 0.5 * Math.min(1, a.burnT / 0.35); ctx.drawImage(FLAME_SPR[2], a.x - r, y - r, r * 2, r * 2); }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  const n = SET.low ? 1 : hot.length > 70 ? 2 : 3;
+  for (const a of hot) {
+    const c = Math.cos(a.a) * a.r, s = Math.sin(a.a) * a.r, z = Math.min(1, a.burnT / 0.35), ph = Math.abs(a.walk) * 1.6; ctx.globalAlpha = 0.92;
+    for (let i = 0; i < n; i++) { const d = n === 1 ? -0.3 : n === 2 ? i * 1.3 - 0.9 : [-1.1, 0.75, -0.2][i], big = n === 1 || i === n - 1; flameAt(a.x + c * d, a.y + s * d + a.r * 0.25, a.r * (big ? 2.35 : 1.55) * z, ph + i * 3.7); }
+  }
+  for (const b of lit) {
+    const z = Math.min(1, b.burnT / 0.35), y = b.y - bossUp(b), ph = b.r; ctx.globalAlpha = 0.9;
+    for (const [i, [dx, dy, h]] of [[-1.05, -0.1, 1.3], [0.95, -0.15, 1.2], [-0.45, 0.3, 1.5], [0.45, 0.35, 1.6]].entries()) flameAt(b.x + dx * b.r, y + dy * b.r, b.r * h * z, ph + i * 2.7);
+    if (b.segs) b.segs.forEach((q, i) => { if (i % 3 === 1 && !q.dead && !q.under) flameAt(q.x, q.y + q.r * 0.3, q.r * 2 * z, i * 2.3); });
+  }
+  ctx.globalAlpha = 1;
+  for (const b of bosses) if (b.chill > 0 && !b.under && !b.dead) snowOn(b.x, b.y - bossUp(b), b.r * 1.2, SET.low ? 2 : 6, 0);
+}
 function drawItem(id, x, y, w) {
   const v = ITEM_ART[id];
   if (artOk(v)) { const h = w * v.h / v.w; ctx.drawImage(v.img, x - w / 2, y - h / 2, w, h); return; }
@@ -3850,13 +3979,8 @@ function draw() {
   }
   for (const a of vis) drawAnt(a, k, ox, oy);
   ctx.setTransform(k, 0, 0, k, ox, oy);
-  // frozen ants get an ice shell; elites get a health bar and, if shielded, a bubble
-  ctx.fillStyle = 'rgba(170,225,255,0.5)'; ctx.beginPath();
-  for (const a of vis) if (a.frozen > 0) { ctx.moveTo(a.x + a.r * 1.3, a.y); ctx.arc(a.x, a.y, a.r * 1.3, 0, 6.283); }
-  ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.fillStyle = 'rgba(150,215,255,0.28)'; ctx.beginPath(); // slowed by the frost cannon
-  for (const a of vis) if (a.chill > 0 && !(a.frozen > 0) && !a.boss) { ctx.moveTo(a.x + a.r * 1.1, a.y); ctx.arc(a.x, a.y, a.r * 1.1, 0, 6.283); }
-  ctx.fill();
+  drawStuns(vis);
+  // elites get a health bar and, if shielded, a bubble
   for (const a of vis) if (a.elite) {
     if (a.shield > 0) {
       const f = a.shield / a.shieldMax;
@@ -3873,10 +3997,7 @@ function draw() {
   }
   for (const b of bosses) if (!FLIERS.has(b.kind)) drawBoss(b, k, ox, oy);
   if (G.death && !FLIERS.has(G.death.b.kind)) { drawDeath(k, ox, oy); ctx.setTransform(k, 0, 0, k, ox, oy); }
-  // burning ants flicker
-  ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,140,40,0.55)'; ctx.beginPath();
-  for (const a of vis) if (a.burnT > 0) { const fx = a.x + Math.sin(G.t * 20 + a.x) * 2, fy = a.y - a.r * 0.4, fr = a.r * (0.4 + 0.15 * Math.sin(G.t * 25 + a.y)); ctx.moveTo(fx + fr, fy); ctx.arc(fx, fy, fr, 0, 6.283); }
-  ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+  drawBurning(vis, bosses.filter(b => !FLIERS.has(b.kind)));
   if (p.w.dragon) { ctx.strokeStyle = `rgba(255,130,40,${0.3 + 0.1 * Math.sin(G.t * 8)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, 100, 0, 6.283); ctx.stroke(); }
   drawFriends(false);
   drawCapy();
@@ -3901,6 +4022,7 @@ function draw() {
   drawSuper();
   drawHatFx();
   for (const b of bosses) if (FLIERS.has(b.kind)) drawBoss(b, k, ox, oy); // fliers draw over everything on the ground
+  drawBurning([], bosses.filter(b => FLIERS.has(b.kind)));
   if (G.death && FLIERS.has(G.death.b.kind)) { drawDeath(k, ox, oy); ctx.setTransform(k, 0, 0, k, ox, oy); }
   if (p.orbit) for (let i = 0; i < p.orbit; i++) { const ang = G.orbA + i * Math.PI * 2 / p.orbit; drawOrange(p.x + Math.cos(ang) * 72, p.y + Math.sin(ang) * 72); }
   // bullets
@@ -3983,6 +4105,10 @@ function draw() {
     if (q.flame || q.ember || q.smoke) continue;
     const kk = q.life / q.max;
     if (q.ring) { ctx.strokeStyle = `rgba(255,200,90,${kk})`; ctx.lineWidth = 6 * kk; ctx.beginPath(); ctx.arc(q.x, q.y, q.ring * (1.2 - kk), 0, 6.283); ctx.stroke(); continue; }
+    if (q.shard) { // a splinter of ice, tumbling
+      const t = q.rot + (q.max - q.life) * q.turn, c = Math.cos(t) * q.size, n = Math.sin(t) * q.size;
+      ctx.globalAlpha = Math.min(1, kk * 2); ctx.fillStyle = q.turn > 0 ? '#e9f8ff' : '#9fd6f2'; ctx.beginPath(); ctx.moveTo(q.x + c, q.y + n); ctx.lineTo(q.x - c * 0.6 - n * 0.45, q.y - n * 0.6 + c * 0.45); ctx.lineTo(q.x - c * 0.5 + n * 0.4, q.y - n * 0.5 - c * 0.4); ctx.fill(); continue;
+    }
     ctx.globalAlpha = Math.min(1, kk * 1.5); ctx.fillStyle = q.col; ctx.fillRect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size);
   }
   ctx.globalAlpha = 1;
