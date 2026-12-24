@@ -15,6 +15,8 @@ window.VIDEO = (() => {
   function setup(o = {}) {
     REC.path = o.path ?? 0; REC.near = o.near ?? 200;
     T.SET.flash = false; T.SET.numbers = false; T.SET.sfx = 0; T.SET.music = 0;
+    // a trail from the shop (v60), so the clip shows one off
+    T.prog.trails.rainbow = 1; T.prog.trail = o.trail ?? 'rainbow';
     T.start('normal'); T.G.D.dmg = 0.001; document.getElementById('hud').hidden = true;
     Object.assign(T.prog.tips, { move: 1, seeds: 1, strike: 1, elite: 1, pickup: 1, sap: 1, evo: 1 });
     const G = T.G; G.nextBoss = 1e9;
@@ -22,7 +24,7 @@ window.VIDEO = (() => {
     G.p.level = 22; for (let i = 0; i < 34; i++) { T.openLevelUp('xp'); REC.autopick(); }
     // three animal friends following along (v48, walking since v59), so the clip shows them off
     G.friends = ['duck', 'bird', 'monkey'].map(kind => ({ kind, cd: 1, hop: 0 }));
-    G.p.hp = G.p.maxHp; REC.ffwd(o.swarm ?? 110); G.toast = null; G.banner = null;
+    G.p.hp = G.p.maxHp; REC.ffwd(o.swarm ?? 420); G.toast = null; G.banner = null;
   }
 
   // frames go to receive.mjs as JPEGs, numbered; encode.mjs turns them into the MP4 with ffmpeg.
