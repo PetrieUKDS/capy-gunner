@@ -624,11 +624,11 @@ function jobAdd(id, v = 1, max = false) {
   for (const j of J.list) if (!j.done && j.id === id && J.c[id] >= j.n) {
     j.done = true; prog.coins += JOB_PAY; G.coinsJobs = (G.coinsJobs || 0) + JOB_PAY;
     const txt = JOB_POOL.find(q => q.id === id).txt(j.n);
-    if (G && state !== 'menu') G.toast = { txt: 'JOB DONE!', sub: `${txt}: +${JOB_PAY} coins`, life: 3.5, max: 3.5 };
+    if (G && state !== 'menu') showToast({ txt: 'JOB DONE!', sub: `${txt}: +${JOB_PAY} coins`, life: 3.5, max: 3.5 });
     tone(784, 0.12, 'triangle', 0.05); later(110, () => tone(1175, 0.18, 'triangle', 0.05));
     if (!J.all && J.list.every(q => q.done)) {
       J.all = true; prog.coins += JOB_BONUS;
-      later(3600, () => { if (G && state !== 'menu') G.toast = { txt: "ALL TODAY'S JOBS DONE!", sub: `+${JOB_BONUS} bonus coins. New jobs tomorrow.`, life: 4, max: 4 }; });
+      later(3600, () => { if (G && state !== 'menu') showToast({ txt: "ALL TODAY'S JOBS DONE!", sub: `+${JOB_BONUS} bonus coins. New jobs tomorrow.`, life: 4, max: 4 }); });
     }
     saveProg();
   }
@@ -638,7 +638,7 @@ function checkStreak() { // on the first run of the day
   const today = dayKey(), s = prog.streak || { last: 0, n: 0 }; if (s.last === today) return;
   s.n = s.last === yesterdayKey() ? s.n + 1 : 1; s.last = today; prog.streak = s;
   const bonus = 10 * Math.min(s.n, 7); prog.coins += bonus; saveProg();
-  if (prog.runs) G.toast = { txt: s.n > 1 ? `DAY ${s.n} STREAK!` : 'FIRST RUN TODAY', sub: `+${bonus} coins. Come back tomorrow for ${10 * Math.min(s.n + 1, 7)}.`, life: 4, max: 4 };
+  if (prog.runs) showToast({ txt: s.n > 1 ? `DAY ${s.n} STREAK!` : 'FIRST RUN TODAY', sub: `+${bonus} coins. Come back tomorrow for ${10 * Math.min(s.n + 1, 7)}.`, life: 4, max: 4 });
 }
 function buildJobs() {
   const J = ensureJobs(), s = prog.streak, live = s && (s.last === dayKey() || s.last === yesterdayKey()) ? s.n : 0;
@@ -884,7 +884,7 @@ cv.addEventListener('pointerup', endJoy); cv.addEventListener('pointercancel', e
    buttons, A presses the focused one and B goes back. */
 const pad = { x: 0, y: 0, prev: [], navT: 0, held: false, gp: null };
 const PAD_DEAD = 0.22;
-addEventListener('gamepadconnected', () => { if (G && state === 'play') G.toast = { txt: 'CONTROLLER CONNECTED', sub: 'Left stick moves, A calls the chopper, Start pauses', life: 3 }; });
+addEventListener('gamepadconnected', () => { if (G && state === 'play') showToast({ txt: 'CONTROLLER CONNECTED', sub: 'Left stick moves, A calls the chopper, Start pauses', life: 3 }); });
 // any mouse or touch use hides the controller focus ring again
 addEventListener('pointerdown', () => document.body.classList.remove('padnav'));
 function padNav(dx, dy) {
@@ -1223,7 +1223,7 @@ function newGame() {
   G = {
     hat: 'none', hatCd: 0, mines: [], xmark: null, fires: [], fireT: 0, fireTick: 0, slashes: [], hatUsed: false, hatFly: 0, cursed: null, curseCd: 0, vicT: 0,
     t: 0, kills: 0, leechN: 0, gassing: false, bossKills: 0, shake: 0, spawnAcc: 0, nextBoss: 120, mode: 'normal', D: rulesFor('normal'), hitStop: 0, hsCd: 0, flash: 0, flashCol: '255,255,255', toast: null,
-    nextElite: 45, nextPickup: 25, lap: 0, bioK: 1, coins: 0, steps: [], treat: {}, droneA: 0, droneCd: 0, rangCd: 0, drone: null, rangs: [], swCd: 1, saws: [], rockets: [], zaps: [], frosts: [], superDue: false,
+    nextElite: 45, nextPickup: 25, lap: 0, bioK: 1, coins: 0, steps: [], treat: {}, toastQ: [], droneA: 0, droneCd: 0, rangCd: 0, drone: null, rangs: [], swCd: 1, saws: [], rockets: [], zaps: [], frosts: [], superDue: false,
     stats: { dmg: {}, bosses: [], elites: 0, killer: 'the swarm' }, nextTunnel: 60, nextSap: 90, nextWave: 150, wave: null, dragonT: 0, chestsOpened: 0, bossClean: true, bossIdx: 0, boss: null, banner: null, intro: null, death: null, cam: { x: 0, y: 0 },
     p: { x: 0, y: 0, r: 17, hp: 100, maxHp: 100, speed: 175, magnet: 85, regen: 0, orbit: 0, orbitDmg: 14,
          xp: 0, level: 1, next: 5, inv: 0, aim: 0, aim2: 0, walk: 0, moving: false, flash: 0, flash2: 0, firing: false, spinT: 0, alt: false, target2: null,
@@ -1428,6 +1428,7 @@ function killAnt(a, src) {
     if (a.elite) {
       G.stats.elites++;
       G.chests.push({ x: a.x, y: a.y }); say('elite', 0.5);
+      if (G.hat === 'laurel') { p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.25); G.vicT = Math.max(G.vicT || 0, 10); }
       if (!G.friendYet || Math.random() < 0.25) { G.friendYet = true; dropFriend(a.x + 30, a.y); } burst(a.x, a.y, ELITES[a.elite].col, 30, 260, 5); burst(a.x, a.y, '#ffd23a', 16, 200, 4);
       hitStop(0.08); G.flash = Math.max(G.flash, 0.35); G.flashCol = '255,255,255'; buzz(40);
       if (a.elite === 'split') for (const s of [-1, 1]) spawnAnt(a.type, a.x + s * a.r, a.y - s * a.r * 0.5);
@@ -1514,9 +1515,10 @@ function usePickup(kind) {
 }
 
 // first-run tips: each one shows once, ever, and waits its turn if another pop-up is on screen
+const showToast = t => { if (G.toast && G.toast.life > 0.4) G.toastQ.push(t); else G.toast = t; }; // one at a time, none lost
 function tip(id, txt, sub) {
   if (prog.tips[id] || (G.toast && G.toast.life > 0.4)) return;
-  prog.tips[id] = 1; saveProg(); G.toast = { txt, sub, life: 4.5, max: 4.5 };
+  prog.tips[id] = 1; saveProg(); showToast({ txt, sub, life: 4.5, max: 4.5 });
 }
 function checkTips() {
   const p = G.p, T = prog.tips;
@@ -1688,7 +1690,6 @@ function openSuperChoice() {
 // every hat does something of its own, automatically (no extra button on a phone). Damage follows the gun so a hat stays useful all run.
 const hatRamp = () => Math.min(1, 0.4 + G.t / 400); // 40% at the start, full strength by 4:00
 const hatHit = k => Math.max(8 + G.t * 0.2, gunDps(G.p) * 0.12) * k * hatRamp();
-const hatCdNow = hat => HAT_CD[hat] * (1 + 0.8 * Math.max(0, 1 - G.t / 240)); // and they come round less often early on
 const HAT_CD = { orange: 10, cowboy: 8, pirate: 75, viking: 20, propeller: 18, wizard: 12, samurai: 7, antennae: 15 };
 function nearestFoes(n, rad) {
   const p = G.p, seen = new Set(), out = [];
@@ -1735,11 +1736,12 @@ function updateFriends(dt) {
   const p = G.p;
   for (const d of G.fdrops) { // a dropped friend waits, then scampers over once you're close
     d.t += dt; const dx = p.x - d.x, dy = p.y - d.y, dd = Math.hypot(dx, dy) || 1;
+    if (dd > 900) { d.dead = true; continue; } // left behind: someone else gets the place
     if (dd < 170) { d.x += dx / dd * 260 * dt; d.y += dy / dd * 260 * dt; }
     if (dd < p.r + 16) {
       d.dead = true; const F = FRIENDS[d.kind];
       G.friends.push({ kind: d.kind, cd: 1, hop: 1, x: d.x, y: d.y, face: p.face || 1, walk: 0 });
-      G.toast = { txt: `A ${F.name.toUpperCase()} JOINED YOU!`, sub: F.desc + '. Up to four can follow you.', life: 3, max: 3 };
+      showToast({ txt: `A ${F.name.toUpperCase()} JOINED YOU!`, sub: F.desc + '. Up to four can follow you.', life: 3, max: 3 });
       [880, 1175, 1568].forEach((f, i) => later(i * 80, () => tone(f, 0.1, 'triangle', 0.05)));
       say('friend', 1, true); prog.friendsMet = (prog.friendsMet || 0) + 1; jobAdd('friends');
     }
@@ -1878,7 +1880,8 @@ function hatCast(hat) {
 function hatTick(dt) {
   const p = G.p, hat = G.hat;
   G.hatCd = Math.max(0, G.hatCd - dt); G.vicT = Math.max(0, G.vicT - dt); G.hatFly = Math.max(0, G.hatFly - dt);
-  if (G.hatCd <= 0 && HAT_CD[hat]) G.hatCd = hatCast(hat) ? hatCdNow(hat) : 1;
+  if (hat === 'crown' && !G.hatUsed && G.t > 20) { G.hatUsed = true; G.chests.push({ x: p.x + 90, y: p.y }); hatSay('A ROYAL GIFT!'); }
+  if (G.hatCd <= 0 && HAT_CD[hat]) G.hatCd = hatCast(hat) ? HAT_CD[hat] : 1;
   for (const m of G.mines) {
     m.life -= dt; let go = m.life <= 0;
     if (!go) near(m.x, m.y, 44, a => { if (!a.dead && !a.under && (a.alt || 0) <= 25 && (a.x - m.x) ** 2 + (a.y - m.y) ** 2 < (a.r + 12) ** 2) go = true; });
@@ -1890,9 +1893,9 @@ function hatTick(dt) {
     if (p.moving && (G.fireT -= dt) <= 0) { G.fireT = 0.14; G.fires.push({ x: p.x, y: p.y + 12, life: 1.3 }); if (G.fires.length > (SET.low ? 12 : 24)) G.fires.shift(); }
     for (const f of G.fires) f.life -= dt;
     G.fires = G.fires.filter(f => f.life > 0);
-    if ((G.fireTick -= dt) <= 0) { G.fireTick = 0.25; const dps = hatHit(0.25); for (const f of G.fires) near(f.x, f.y, 60, a => { if (a.dead || a.under || (a.alt || 0) > 25 || (a.x - f.x) ** 2 + (a.y - f.y) ** 2 > (a.r + 20) ** 2) return; const t = a.proxy || a; t.burnT = 2; t.burnDps = Math.max(t.burnDps || 0, dps); }); }
+    if ((G.fireTick -= dt) <= 0) { G.fireTick = 0.25; const dps = hatHit(1.5); for (const f of G.fires) near(f.x, f.y, 60, a => { if (a.dead || a.under || (a.alt || 0) > 25 || (a.x - f.x) ** 2 + (a.y - f.y) ** 2 > (a.r + 20) ** 2) return; const t = a.proxy || a; t.burnT = 2; t.burnDps = Math.max(t.burnDps || 0, dps); }); }
   }
-  if (hat === 'nemes' && (!G.cursed || G.cursed.dead) && (G.curseCd -= dt) <= 0) { G.curseCd = 0.5; G.cursed = (G.boss && !G.boss.dead && !G.boss.under) ? G.boss : (nearestFoes(30, 520).sort((a, b) => b.hp - a.hp)[0] || null); }
+  if (hat === 'nemes' && (!G.cursed || G.cursed.dead || (G.boss && G.cursed !== G.boss && !G.boss.under) || Math.hypot(G.cursed.x - p.x, G.cursed.y - p.y) > 700) && (G.curseCd -= dt) <= 0) { G.curseCd = 0.5; G.cursed = (G.boss && !G.boss.dead && !G.boss.under) ? G.boss : (nearestFoes(30, 520).sort((a, b) => b.hp - a.hp)[0] || null); }
   for (const s of G.slashes) s.life -= dt;
   G.slashes = G.slashes.filter(s => s.life > 0);
 }
@@ -2418,7 +2421,7 @@ function stepFx(dt) {
   for (const q of G.parts) { const fr = q.fr || 0.9; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= fr; q.vy *= fr; q.life -= dt; }
   for (const t of G.texts) { t.y -= 40 * dt; t.life -= dt; }
   if (G.banner) { G.banner.life -= dt; if (G.banner.life <= 0) G.banner = null; }
-  if (G.toast) { G.toast.life -= dt; if (G.toast.life <= 0) G.toast = null; }
+  if (G.toast) { G.toast.life -= dt; if (G.toast.life <= 0) G.toast = G.toastQ.shift() || null; }
   G.flash = Math.max(0, G.flash - dt * 2.2);
   G.shake = Math.max(0, G.shake - dt * 40);
   G.parts = G.parts.filter(q => q.life > 0); G.texts = G.texts.filter(t => t.life > 0);
@@ -2675,12 +2678,12 @@ function update(dt) {
     if ((p.x - u.x) ** 2 + (p.y - u.y) ** 2 < (p.r + 18) ** 2) { u.dead = true; usePickup(u.kind); }
   }
   // achievements earned mid-run
-  if (G.t >= 1200 && G.mode === 'nightmare') award('antlord');
+  if (G.t >= 720 && G.mode === 'nightmare') award('antlord');
   if (G.t >= 300) {
     if (G.mode === 'nightmare') award('nightmare');
     if (PATHS[p.weapon].badge && !prog.pathWins[p.weapon]) {
       prog.pathWins[p.weapon] = true; saveProg(); const n = PATH_ORDER.filter(k => prog.pathWins[k]).length;
-      G.toast = { txt: 'PATH MASTERED: ' + PATHS[p.weapon].name.toUpperCase(), sub: n + ' of 6 paths survived to 5:00', life: 3.5 };
+      showToast({ txt: 'PATH MASTERED: ' + PATHS[p.weapon].name.toUpperCase(), sub: n + ' of 6 paths survived to 5:00', life: 3.5 });
       if (n >= 6) award('allpaths');
     }
   }
@@ -2742,7 +2745,7 @@ function update(dt) {
     const hx = VW / 2 - 24, hy = VH / 2 - 24, close2 = 190 * 190;
     let top = -1, nearTop = -1, near = null;
     for (const a of G.ants) {
-      if (a.dead || a.under || Math.abs(a.x - G.cam.x) > hx || Math.abs(a.y - G.cam.y) > hy) continue;
+      if (a.dead || a.under || a.charm > 0 || Math.abs(a.x - G.cam.x) > hx || Math.abs(a.y - G.cam.y) > hy) continue;
       const dd = (a.x - p.x) ** 2 + (a.y - p.y) ** 2; if (dd > best) continue;
       const hp = (a.proxy || a).hp;
       if (dd < close2) { if (hp > nearTop) { nearTop = hp; near = a; } } else if (hp > top) { top = hp; target = a; }
@@ -3291,7 +3294,7 @@ const SKINS = [
   { id: 'gold',     name: 'Golden Capy', need: ['kills', 10000], bonus: { dmg: 0.1, xp: 0.25 },  perk: '+10% damage and +25% XP' },
   { id: 'mummy',    name: 'Mummy',       need: ['ach', 'sphinx'],  bonus: { hp: 0.2, rate: 0.1 },   perk: '+20% max health and +10% fire rate' },
   { id: 'bog',      name: 'Bog Beast',   need: ['ach', 'octo'],    bonus: { hp: 0.35, speed: 0.08 }, perk: '+35% max health and +8% move speed' },
-  { id: 'inferno',  name: 'Inferno',     need: ['best', 1800],     bonus: { dmg: 0.15, rate: 0.1 }, perk: '+15% damage and +10% fire rate' },
+  { id: 'inferno',  name: 'Inferno',     need: ['best', 1200],     bonus: { dmg: 0.15, rate: 0.1 }, perk: '+15% damage and +10% fire rate' },
   { id: 'diamond',  name: 'Diamond Capy', need: ['kills', 100000], bonus: { dmg: 0.15, rate: 0.1, xp: 0.25, speed: 0.08 }, perk: '+15% damage, +10% fire rate, +25% XP and +8% move speed' }
 ];
 const HATS = [
@@ -3300,17 +3303,17 @@ const HATS = [
   { id: 'cowboy',    name: 'Cowboy', perk: 'Fans six shots at the nearest enemies every 8s' },
   { id: 'tophat',    name: 'Top Hat', perk: 'Dodges a bite every 15s by vanishing in smoke' },
   { id: 'pirate',    name: 'Pirate', perk: 'X marks buried treasure: reach it for a chest' },
-  { id: 'party',     name: 'Party', perk: 'Every upgrade sets off a confetti blast' },
+  { id: 'party',     name: 'Party', perk: 'Upgrades set off a confetti blast' },
   { id: 'viking',    name: 'Viking', perk: 'War horn knocks back and stuns the crowd every 20s' },
   { id: 'propeller', name: 'Propeller', perk: 'Lift off every 18s: nothing can touch you for 3s' },
-  { id: 'crown',     name: 'Crown', need: ['bosses', 1], perk: 'Every boss you beat drops a free chest' },
+  { id: 'crown',     name: 'Crown', need: ['bosses', 1], perk: 'A free chest early on, and one more from every boss' },
   { id: 'halo',      name: 'Halo',        need: ['ach', 'flawless'], perk: 'Brings you back from death once a run' },
   { id: 'wizard',    name: 'Wizard',      need: ['ach', 'allpaths'], perk: 'Casts a random spell every 12s' },
   { id: 'chef',      name: 'Chef',        need: ['ach', 'evolve'], perk: 'Extra melons, and one every 25s fires you up' },
   { id: 'horns',     name: 'Devil Horns', need: ['ach', 'nightmare'], perk: 'Leaves a trail of fire as you run' },
   { id: 'nemes',     name: 'Pharaoh',     need: ['bosses', 40], perk: 'Curses the toughest enemy so it takes extra damage' },
   { id: 'samurai',   name: 'Samurai',     need: ['ach', 'allbosses'], perk: 'A long sword cut through everything every 7s' },
-  { id: 'laurel',    name: 'Laurels',     need: ['ach', 'gauntlet'], perk: 'Beating a boss heals you and doubles seeds for 20s' },
+  { id: 'laurel',    name: 'Laurels',     need: ['ach', 'gauntlet'], perk: 'Beating a boss or an elite heals you and doubles seeds for a while' },
   { id: 'antennae',  name: 'Antennae',    need: ['ach', 'antlord'], perk: 'Turns the nearest enemies to your side for 6s' }
 ];
 // achievements: each one unlocks a hat or a skin
@@ -3323,13 +3326,13 @@ const ACH = [
   { id: 'octo',      name: 'Calamari',       skin: 'bog',   desc: 'Beat Octo-Tron, the last boss of the Midnight Swamp' },
   { id: 'allbosses', name: 'Boss Collector', hat: 'samurai', desc: 'Beat every one of the 15 bosses at least once' },
   { id: 'gauntlet',  name: 'Champion',       hat: 'laurel', desc: 'Beat the closing boss of a Gauntlet lap' },
-  { id: 'antlord',   name: 'Ant Lord',       hat: 'antennae', desc: 'Survive 20:00 on Nightmare' }
+  { id: 'antlord',   name: 'Ant Lord',       hat: 'antennae', desc: 'Survive 12:00 on Nightmare' }
 ];
 function award(id) {
   if (prog.ach[id]) return;
   prog.ach[id] = true; saveProg();
   const A = ACH.find(a => a.id === id), it = A.hat ? HATS.find(h => h.id === A.hat) : SKINS.find(k => k.id === A.skin);
-  if (G) G.toast = { txt: 'ACHIEVEMENT: ' + A.name.toUpperCase(), sub: it.name + (A.hat ? ' hat' : ' skin') + ' unlocked!', life: 4 };
+  if (G) showToast({ txt: 'ACHIEVEMENT: ' + A.name.toUpperCase(), sub: it.name + (A.hat ? ' hat' : ' skin') + ' unlocked!', life: 4 });
   [659, 784, 988, 1318].forEach((f, i) => later(i * 90, () => tone(f, 0.16, 'triangle', 0.07)));
 }
 const isUnlocked = it => !it.need || (it.need[0] === 'ach' ? !!prog.ach[it.need[1]] : prog[it.need[0]] >= it.need[1]);
@@ -3342,7 +3345,7 @@ function needText(it) {
   const [k, n] = it.need, have = Math.min(prog[k], n);
   if (k === 'kills') return `Defeat ${n.toLocaleString()} enemies in total (${have.toLocaleString()} so far)`;
   if (k === 'bosses') return `Beat ${n} boss${n > 1 ? 'es' : ''} in total (${have} so far)`;
-  return `Survive ${fmt(n)} in one run (best ${fmt(have)})`;
+  return `Survive ${fmt(n)} in one run, not on Easy (best ${fmt(have)})`;
 }
 // draws the capybara with the feet at the origin, facing right
 function paintCapy(g, skinId, hatId, bob) {
@@ -4394,8 +4397,8 @@ function achProgress(id) {
     allpaths: [PATH_ORDER.filter(k => prog.pathWins[k]).length, 6, n => `${n} of 6 paths`],
     allbosses: [bosses.filter(k => prog.beaten[k]).length, bosses.length, n => `${n} of ${bosses.length} bosses`],
     nightmare: [Math.min(300, nt), 300, n => `Nightmare best ${fmt(n)} of 5:00`],
-    antlord: [Math.min(1200, nt), 1200, n => `Nightmare best ${fmt(n)} of 20:00`],
-    gauntlet: [Math.min(1, prog.furthest >= 3 ? 1 : 0), 1, () => prog.furthest >= 3 ? 'You have reached the Gauntlet' : 'Reach the Gauntlet first']
+    antlord: [Math.min(720, nt), 720, n => `Nightmare best ${fmt(n)} of 12:00`],
+    gauntlet: [Math.min(1, prog.ach.gauntlet ? 1 : 0), 1, () => prog.furthest >= 3 ? 'You have reached the Gauntlet' : 'Reach the Gauntlet first']
   }[id];
 }
 function openAchievements() {
@@ -4593,7 +4596,7 @@ function slowCheck(gap) {
   slowT += gap; slowN++; if (slowT < 8000) return;
   const fps = slowN * 1000 / slowT; slowT = slowN = 0; if (fps >= 38) return;
   SET.low = true; SET.autoLowDone = true; saveSet(); resize(); funnel('auto-low');
-  G.toast = { txt: 'SMOOTHER MODE ON', sub: 'Low graphics is now on to keep things smooth on this device. You can change it in Settings.', life: 4.5, max: 4.5 };
+  showToast({ txt: 'SMOOTHER MODE ON', sub: 'Low graphics is now on to keep things smooth on this device. You can change it in Settings.', life: 4.5, max: 4.5 });
 }
 function frame(now) {
   const gap = now - last, dt = Math.min(0.05, gap / 1000); last = now; slowCheck(gap);
