@@ -982,7 +982,7 @@ const PATHS = {
       { id: 'quick',   name: 'Quick Draw',    desc: '+18% fire rate',                                  max: 6, apply: w => w.rate *= 1.18 },
       { id: 'hollow',  name: 'Hollow Points', desc: '+25% damage',                                     max: 6, apply: w => w.dmg *= 1.25 },
       { id: 'lucky',   name: 'Lucky Shot',    desc: '+10% chance of a triple-damage crit',             max: 4, apply: w => w.crit += 0.1 },
-      { id: 'trick',   name: 'Trick Shot',    desc: 'Shots bounce on to 1 more ant',                   max: 3, apply: w => w.rico++ },
+      { id: 'trick',   name: 'Trick Shot',    desc: 'Shots bounce on to 1 more ant for 70% damage',    max: 3, apply: w => w.rico++ },
       { id: 'split',   name: 'Eyes Both Ways', desc: 'With two pistols, each one picks its own target', max: 1, apply: w => w.split = 1 }
     ] },
   shotgun: {
@@ -998,18 +998,18 @@ const PATHS = {
     ] },
   sniper: {
     name: 'Sniper', badge: 'SN', blurb: 'Huge shots that punch through lines of ants. Picks off the toughest one in sight, but always deals with anything close first.',
-    base: { dmg: 60, rate: 1.6, range: 680, bspeed: 1500, pierce: 3, crit: 0.1, rico: 0, multi: 1 },
+    base: { dmg: 60, rate: 1.2, range: 680, bspeed: 1500, pierce: 3, crit: 0.1, rico: 0, multi: 1 },
     upg: [
       { id: 'cal',  name: 'High Caliber',      desc: '+30% damage',                          max: 6, apply: w => w.dmg *= 1.3 },
       { id: 'bolt', name: 'Slick Bolt',        desc: '+18% fire rate',                       max: 6, apply: w => w.rate *= 1.18 },
       { id: 'pen',  name: 'Penetrator Rounds', desc: 'Shots go through 2 more ants',         max: 4, apply: w => w.pierce += 2 },
       { id: 'crit', name: 'Headhunter',        desc: '+12% chance of a triple-damage crit',  max: 4, apply: w => w.crit += 0.12 },
-      { id: 'rico', name: 'Ricochet',          desc: 'Shots bounce on to 1 more ant',        max: 3, apply: w => w.rico++ },
+      { id: 'rico', name: 'Ricochet',          desc: 'Shots bounce on to 1 more ant for 70% damage', max: 3, apply: w => w.rico++ },
       { id: 'tap',  name: 'Double Tap',        desc: 'Every shot fires twice',               max: 1, apply: w => w.multi = 2 }
     ] },
   pyro: {
-    name: 'Pyro', badge: 'PY', blurb: 'A flamethrower that roasts everything in front of you and sets ants on fire.',
-    base: { dmg: 40, range: 180, cone: 0.5, burn: 8, burnT: 2, inferno: 0 },
+    name: 'Pyro', badge: 'PY', blurb: 'A flamethrower that roasts everything in front of you and sets ants on fire. The fireproof suit halves every hit.',
+    base: { dmg: 40, range: 205, cone: 0.5, burn: 8, burnT: 2, inferno: 0 },
     upg: [
       { id: 'fuel',    name: 'Hotter Fuel', desc: '+25% flame damage',                          max: 6, apply: w => w.dmg *= 1.25 },
       { id: 'tank',    name: 'Bigger Tank', desc: '+18% flame reach',                           max: 5, apply: w => w.range *= 1.18 },
@@ -1028,6 +1028,7 @@ const PATHS = {
       { id: 'twin',    name: 'Extra Tube',    desc: '+1 grenade per shot',            max: 3, apply: w => w.nades++ }
     ] }
 };
+const PYRO_ARMOR = 0.5; // it has to stand closest, so it can take more
 const PATH_ORDER = ['gunner', 'pistolier', 'shotgun', 'sniper', 'pyro', 'bomb'];
 const STARTER_PATHS = ['gunner', 'shotgun', 'bomb']; // the first run's choice: no combo or positioning needed
 /* Evolutions: max out one path upgrade and own its matching general upgrade, and the next level-up
@@ -1113,7 +1114,7 @@ const maxOf = u => u.max + (G.lap >= 2 && MASTERY.has(u.id) ? 2 : 0);
 /* Difficulty and the daily challenge are sets of multipliers: ant health, speed and bite, how often
    ants, elites and bosses turn up, and your own health, damage and XP. */
 const DIFF = {
-  easy:      { hp: 0.65, spd: 0.88, dmg: 0.5, spawn: 0.75 },
+  easy:      { hp: 0.8, spd: 0.92, dmg: 0.65, spawn: 0.9 },
   normal:    {},
   nightmare: { hp: 1.7, spd: 1.15, dmg: 1.6, spawn: 1.35, xp: 1.15, elite: 1.5 }
 };
@@ -1224,7 +1225,7 @@ function newGame() {
     hat: 'none', hatCd: 0, mines: [], xmark: null, fires: [], fireT: 0, fireTick: 0, slashes: [], hatUsed: false, hatFly: 0, cursed: null, curseCd: 0, vicT: 0,
     t: 0, kills: 0, leechN: 0, gassing: false, bossKills: 0, shake: 0, spawnAcc: 0, nextBoss: 120, mode: 'normal', D: rulesFor('normal'), hitStop: 0, hsCd: 0, flash: 0, flashCol: '255,255,255', toast: null,
     nextElite: 45, nextPickup: 25, lap: 0, bioK: 1, coins: 0, steps: [], treat: {}, toastQ: [], droneA: 0, droneCd: 0, rangCd: 0, drone: null, rangs: [], swCd: 1, saws: [], rockets: [], zaps: [], frosts: [], superDue: false,
-    stats: { dmg: {}, bosses: [], elites: 0, killer: 'the swarm' }, nextTunnel: 60, nextSap: 90, nextWave: 150, wave: null, dragonT: 0, chestsOpened: 0, bossClean: true, bossIdx: 0, boss: null, banner: null, intro: null, death: null, cam: { x: 0, y: 0 },
+    stats: { dmg: {}, bosses: [], elites: 0, killer: 'the swarm' }, nextTunnel: 60, nextSap: 90, nextWave: 195, wave: null, dragonT: 0, chestsOpened: 0, bossClean: true, bossIdx: 0, boss: null, banner: null, intro: null, death: null, cam: { x: 0, y: 0 },
     p: { x: 0, y: 0, r: 17, hp: 100, maxHp: 100, speed: 175, magnet: 85, regen: 0, orbit: 0, orbitDmg: 14,
          xp: 0, level: 1, next: 5, inv: 0, aim: 0, aim2: 0, walk: 0, moving: false, flash: 0, flash2: 0, firing: false, spinT: 0, alt: false, target2: null,
          weapon: 'pistol', w: { ...PATHS.pistol.base }, wlv: {}, tier: 0, cd: 0, burstLeft: 0, burstT: 0, upg: {},
@@ -1256,14 +1257,14 @@ const turnTo = (cur, want, k) => { let d = want - cur; d = Math.atan2(Math.sin(d
 // seeds needed for the next level: steep enough that a build isn't maxed out before the first lap ends
 const xpNeed = lv => Math.floor(5 + lv * 3.5 + Math.pow(lv, XP_POW));
 const XP_POW = 2.1;
-const stageHp = lap => lap < 3 ? [1, 1.3, 2][lap] : 2.6 + 0.4 * (lap - 3);
+const stageHp = lap => lap < 3 ? [1, 1.6, 2.8][lap] : 5 + 2.5 * (lap - 3);
 function spawnAnt(type, x, y) {
   type = foeType(type); const T = TYPES[type], p = G.p;
   if (x === undefined) {
     const ang = Math.random() * Math.PI * 2, d = Math.hypot(VW, VH) / 2 + 60;
     x = p.x + Math.cos(ang) * d; y = p.y + Math.sin(ang) * d;
   }
-  const a = { type, ...T, x, y, hp: T.hp * (1 + G.t / 100) * G.D.hp * stageHp(G.lap), spd: T.spd * Math.min(1.45, 1 + G.t / 600) * G.D.spd, biteCd: 0, a: Math.atan2(p.y - y, p.x - x),
+  const a = { type, ...T, x, y, hp: T.hp * (1 + G.t / 100) * G.D.hp * stageHp(G.lap), spd: T.spd * Math.min(1.45, 1 + G.t / 1000) * G.D.spd, biteCd: 0, a: Math.atan2(p.y - y, p.x - x),
               walk: Math.random() * 6, hitT: 0, orbHit: 0, spitCd: rand(1, 3), chgCd: rand(1, 3), dashT: 0, burnT: 0, burnAcc: 0, burnDps: 0 };
   a.maxHp = a.hp; G.ants.push(a); return a;
 }
@@ -1452,9 +1453,9 @@ function damagePlayer(d, from) {
   const p = G.p; if (state !== 'play' || p.safeT > 0) return;
   if (G.hat === 'tophat' && G.hatCd <= 0) { hatVanish(); return; }
   if (from) G.stats.killer = from;
-  // no single hit takes more than 35% of your health, and a pile-up can't take more than half at once
+  // no single hit takes more than 35% of your health, and a pile-up can't take more than half at once (a bit more in each later area)
   // (p.took drains away in update), so there is always a moment to get out
-  d = Math.min(d * G.D.dmg * p.armor, p.maxHp * 0.35, p.maxHp * 0.5 - p.took); if (d <= 0) return; p.took += d;
+  d = Math.min(d * G.D.dmg * p.armor, p.maxHp * 0.35, p.maxHp * (0.5 + 0.2 * G.lap) - p.took); if (d <= 0) return; p.took += d;
   if (G.hat === 'halo' && !G.hatUsed && p.hp - d <= 0) { hatRevive(); return; }
   p.hp -= d; p.hurtT = 1.5; G.shake = Math.max(G.shake, 6); G.bossClean = false;
   if (p.inv <= 0) { p.inv = 0.2; p.ouch = 1; say('bit', 0.3); sfx.hurt(); burst(p.x, p.y, '#e8503f', 6, 140, 3); buzz(35); }
@@ -1487,7 +1488,7 @@ function bite(a, p, dt) {
   if ((a.alt || 0) > 25 || a.under || a.biteCd > 0 || b.biteCd > 0) return;
   if ((a.x - p.x) ** 2 + (a.y - p.y) ** 2 < (a.r + p.r - 4) ** 2) {
     a.biteCd = b.biteCd = 0.9;
-    damagePlayer(b.boss ? a.dmg : a.dmg * (1 + G.t / 200), whoBit(a));
+    damagePlayer(b.boss ? a.dmg : a.dmg * (1 + G.t / 200 * Math.min(1, G.t / 600)) * (1 + 0.25 * G.lap), whoBit(a));
   }
 }
 function callStrike() {
@@ -1664,7 +1665,7 @@ function openPathChoice(box) {
     b.innerHTML = `<canvas width="240" height="76" aria-hidden="true"></canvas><span><strong>${P.name}</strong><small>${P.blurb}</small></span><kbd>${i + 1}</kbd>`;
     const g = b.querySelector('canvas').getContext('2d');
     g.translate(id === 'sniper' ? 62 : id === 'pistolier' ? 104 : 88, id === 'pistolier' ? 30 : 40); g.scale(2.3, 2.3); drawGun(g, id, 2, false, false);
-    b.onclick = () => { gc('path/' + id); p.weapon = id; p.w = { ...P.base }; p.dmgMul *= gunMul(id); p.cd = 0; G.banner = { txt: P.name.toUpperCase() + ' PATH!', life: 2 }; closeLevelUp(); };
+    b.onclick = () => { gc('path/' + id); p.weapon = id; p.w = { ...P.base }; p.dmgMul *= gunMul(id); if (id === 'pyro') p.armor *= PYRO_ARMOR; p.cd = 0; G.banner = { txt: P.name.toUpperCase() + ' PATH!', life: 2 }; closeLevelUp(); };
     box.appendChild(b);
   });
   $('levelup').hidden = false;
@@ -2618,7 +2619,7 @@ function update(dt) {
 
   // spawning
   // the first 20 seconds get a little extra, fading out, so a run opens busy rather than empty
-  const perSec = Math.min(16, 0.9 + G.t / 18 + 1.2 * Math.max(0, 1 - G.t / 20)) * G.D.spawn * (1 + 0.15 * G.lap);
+  const perSec = Math.min(16, 0.9 + G.t / 26 + 1.2 * Math.max(0, 1 - G.t / 20)) * G.D.spawn * (1 + 0.15 * G.lap) * (G.boss && !G.lap ? 0.5 : 1); // room to fight the first area's bosses
   G.spawnAcc += perSec * dt;
   while (G.spawnAcc >= 1) { G.spawnAcc--; if (G.ants.length < 340) spawnAnt(pickType()); }
   if (G.t > 8 && Math.random() < dt * 0.04 * Math.min(4, G.t / 40)) { // swarm burst
@@ -2820,7 +2821,7 @@ function update(dt) {
       if (b.rico > 0) { // bounce on to the nearest ant not already hit
         let nb = null, nd = 280 * 280;
         near(b.x, b.y, 280, c => { if (c.dead || b.hit.has(c.proxy || c)) return; const dd = (c.x - b.x) ** 2 + (c.y - b.y) ** 2; if (dd < nd) { nd = dd; nb = c; } });
-        if (nb) { const v = Math.hypot(b.vx, b.vy), ang = Math.atan2(nb.y - b.y, nb.x - b.x); b.vx = Math.cos(ang) * v; b.vy = Math.sin(ang) * v; b.rico--; b.life = 0.5; return false; }
+        if (nb) { const v = Math.hypot(b.vx, b.vy), ang = Math.atan2(nb.y - b.y, nb.x - b.x); b.vx = Math.cos(ang) * v; b.vy = Math.sin(ang) * v; b.rico--; b.dmg *= 0.7; b.life = 0.5; return false; }
       }
       if (b.pierce-- <= 0) { b.dead = true; return false; }
     }
@@ -4111,7 +4112,7 @@ function start(mode) {
   if (G.treat.crate) G.chests.push({ x: p.x + 110, y: p.y });
   G.trailOn = prog.trails[prog.trail] ? prog.trail : '';
   if (mode === 'daily') { // the daily challenge hands you today's path straight away
-    const r = dailyRules(); p.weapon = r.path; p.w = { ...PATHS[r.path].base }; p.dmgMul *= gunMul(r.path);
+    const r = dailyRules(); p.weapon = r.path; p.w = { ...PATHS[r.path].base }; p.dmgMul *= gunMul(r.path); if (r.path === 'pyro') p.armor *= PYRO_ARMOR;
     G.banner = { txt: 'DAILY: ' + PATHS[r.path].name.toUpperCase() + ' + ' + r.mod.name.toUpperCase(), life: 3 };
   } else if (mode === 'weekly') G.banner = { txt: 'WEEKLY: ' + weeklyRules().mods.map(m => m.name.toUpperCase()).join(' + '), life: 3 };
   else if (mode !== 'normal') G.banner = { txt: MODE_NAME[mode].toUpperCase() + ' MODE', life: 2 };
@@ -4441,20 +4442,20 @@ function openShop(from) { shopFrom = from; $('menu').hidden = true; $('over').hi
 function closeShop() { $('shop').hidden = true; if (shopFrom === 'over') $('over').hidden = false; else { $('menu').hidden = false; buildMenu(); } }
 // one-run treats: always worth a few coins, however long you've played
 const TREATS = [
-  { id: 'lunch', name: 'Packed Lunch',     desc: '+30 max health for one run', cost: 30 },
-  { id: 'pilot', name: 'Pilot on Standby', desc: 'Start with the airstrike ready', cost: 20 },
-  { id: 'crate', name: 'Mystery Crate',    desc: 'Start next to a treasure chest', cost: 60 },
-  { id: 'wind',  name: 'Second Wind',      desc: 'Get back up once, at half health', cost: 120 }
+  { id: 'lunch', name: 'Packed Lunch',     desc: '+30 max health for one run', cost: 50 },
+  { id: 'pilot', name: 'Pilot on Standby', desc: 'Start with the airstrike ready', cost: 40 },
+  { id: 'crate', name: 'Mystery Crate',    desc: 'Start next to a treasure chest', cost: 100 },
+  { id: 'wind',  name: 'Second Wind',      desc: 'Get back up once, at half health', cost: 250 }
 ];
-// the long game: ten levels for each gun, 100 coins more each time
-const GUN_MAX = 10, gunCost = lv => 100 * (lv + 1), gunMul = id => 1 + 0.02 * (prog.guns[id] || 0);
+// the long game: ten levels for each gun, 200 coins more each time
+const GUN_MAX = 10, gunCost = lv => 200 * (lv + 1), gunMul = id => 1 + 0.02 * (prog.guns[id] || 0);
 const TRAILS = [
-  { id: 'petals',  name: 'Petals',      cost: 500 },
-  { id: 'bubbles', name: 'Bubbles',     cost: 1000 },
-  { id: 'hearts',  name: 'Hearts',      cost: 2000 },
-  { id: 'embers',  name: 'Hot Paws',    cost: 3500 },
-  { id: 'rainbow', name: 'Rainbow',     cost: 6000 },
-  { id: 'gold',    name: 'Solid Gold',  cost: 10000 }
+  { id: 'petals',  name: 'Petals',      cost: 1000 },
+  { id: 'bubbles', name: 'Bubbles',     cost: 2000 },
+  { id: 'hearts',  name: 'Hearts',      cost: 4000 },
+  { id: 'embers',  name: 'Hot Paws',    cost: 8000 },
+  { id: 'rainbow', name: 'Rainbow',     cost: 15000 },
+  { id: 'gold',    name: 'Solid Gold',  cost: 30000 }
 ];
 function drawSteps(inV) {
   const k = G.trailOn; if (!k) return;
