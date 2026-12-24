@@ -1,4 +1,4 @@
-# Capybara with a Gun: what's new in version 59
+# Capybara with a Gun: what's new in version 60
 
 Changes since the Basic Launch (version 40). The resubmission note for CrazyGames can be cut down from this.
 
@@ -8,7 +8,16 @@ Changes since the Basic Launch (version 40). The resubmission note for CrazyGame
 - On phones the camera is about 30% closer, so the capybara and the ants are easy to see.
 - The first weapon choice offers three paths in compact cards that fit on one screen. The instructions fold away under "How to play".
 
+## A fairer first area
+
+- New players get much further: ants arrive and speed up more slowly at first, ease off during the first area's bosses, and the first big wave comes later. The later areas are tougher than before.
+- No single hit can take more than 35% of your health, and a crowd can't finish you off in an instant.
+- The shotgun, sniper, flamethrower and grenades all start stronger, and every level of a fire-rate upgrade now counts.
+- The Bog King's landing spot is marked, and Mama Skeeter no longer heals faster than you can hurt her.
+
 ## New
+
+- **More to spend coins on:** treats for your next run (extra health, a ready airstrike, a treasure chest, a second wind), a gun workshop with ten levels for each gun, and six trails to leave behind you.
 
 - **Animal friends:** elites and bosses drop a duckling, a blue tit or a monkey that follows the capybara and helps. Up to four walk along behind it.
 - **Hot-spring break:** after the boss that closes an area, the capybara soaks in a hot spring with oranges floating round it, fully healed, before the next area.
@@ -25,6 +34,10 @@ Changes since the Basic Launch (version 40). The resubmission note for CrazyGame
 
 ## Fixes and smoothing
 
+- Quitting a run now keeps its coins, kills and best time.
+- The game always waits when you click away, including during boss scenes, and never runs on behind Settings.
+- Weak hats do more, dropped friends no longer take up a place, and pop-ups show one at a time.
+- Tested by bots that played thousands of runs through every area and all 15 bosses.
 - Slow phones switch to Low graphics by themselves if the frame rate stays low, and say so.
 - The daily and weekly challenges now change every time. The daily had been sticking on the same path for days.
 - The airstrike button's charge and reload ring has rounded ends.
