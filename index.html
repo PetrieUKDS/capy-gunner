@@ -987,7 +987,7 @@ const PATHS = {
     ] },
   shotgun: {
     name: 'Shotgunner', badge: 'SG', blurb: 'A wide blast of pellets that shoves ants back. Brutal up close.',
-    base: { dmg: 10, rate: 1.6, range: 280, bspeed: 640, pierce: 0, pellets: 6, spread: 0.6, kb: 10 },
+    base: { dmg: 13, rate: 2, range: 310, bspeed: 640, pierce: 0, pellets: 6, spread: 0.6, kb: 10 },
     upg: [
       { id: 'pellets', name: 'Extra Pellets', desc: '+2 pellets per blast',          max: 5, apply: w => w.pellets += 2 },
       { id: 'buck',    name: 'Buckshot',      desc: '+25% pellet damage',            max: 6, apply: w => w.dmg *= 1.25 },
@@ -998,7 +998,7 @@ const PATHS = {
     ] },
   sniper: {
     name: 'Sniper', badge: 'SN', blurb: 'Huge shots that punch through lines of ants. Picks off the toughest one in sight, but always deals with anything close first.',
-    base: { dmg: 60, rate: 1.1, range: 680, bspeed: 1500, pierce: 3, crit: 0.1, rico: 0, multi: 1 },
+    base: { dmg: 60, rate: 1.6, range: 680, bspeed: 1500, pierce: 3, crit: 0.1, rico: 0, multi: 1 },
     upg: [
       { id: 'cal',  name: 'High Caliber',      desc: '+30% damage',                          max: 6, apply: w => w.dmg *= 1.3 },
       { id: 'bolt', name: 'Slick Bolt',        desc: '+18% fire rate',                       max: 6, apply: w => w.rate *= 1.18 },
@@ -1009,7 +1009,7 @@ const PATHS = {
     ] },
   pyro: {
     name: 'Pyro', badge: 'PY', blurb: 'A flamethrower that roasts everything in front of you and sets ants on fire.',
-    base: { dmg: 28, range: 150, cone: 0.42, burn: 8, burnT: 2, inferno: 0 },
+    base: { dmg: 40, range: 180, cone: 0.5, burn: 8, burnT: 2, inferno: 0 },
     upg: [
       { id: 'fuel',    name: 'Hotter Fuel', desc: '+25% flame damage',                          max: 6, apply: w => w.dmg *= 1.25 },
       { id: 'tank',    name: 'Bigger Tank', desc: '+18% flame reach',                           max: 5, apply: w => w.range *= 1.18 },
@@ -1019,7 +1019,7 @@ const PATHS = {
     ] },
   bomb: {
     name: 'Bombardier', badge: 'BM', blurb: 'Lob grenades that blow up whole crowds. Slow to fire, but boom.',
-    base: { dmg: 34, rate: 1.0, range: 430, radius: 70, nades: 1, cluster: 0 },
+    base: { dmg: 38, rate: 1.4, range: 430, radius: 75, nades: 1, cluster: 0 },
     upg: [
       { id: 'powder',  name: 'More Powder',   desc: '+25% blast damage',              max: 6, apply: w => w.dmg *= 1.25 },
       { id: 'boom',    name: 'Bigger Boom',   desc: '+15% blast size',                max: 5, apply: w => w.radius *= 1.15 },
@@ -1074,7 +1074,7 @@ const SUPERS = {
       { id: 'reload', name: 'Quick Reload',  desc: '+18% throw rate',          max: 5, apply: w => w.rate *= 1.18 },
       { id: 'big',    name: 'Big Blades',    desc: '+25% bigger saws',         max: 3, apply: w => w.size *= 1.25 }
     ],
-    evo: { key: 'bounce', name: 'Buzzsaw Storm', desc: 'Huge saws that bounce 8 more times and cut through everything in their way', apply: w => { w.size *= 1.8; w.bounces += 8; w.storm = 1; } } },
+    evo: { key: 'bounce', name: 'Buzzsaw Storm', desc: 'Huge saws that tear around for four seconds, cutting through everything in their way', apply: w => { w.size *= 1.8; w.bounces += 8; w.storm = 1; } } },
   frost: {
     name: 'Frost Cannon', badge: 'FC', blurb: 'A freezing blast around you that slows every ant it touches.',
     base: { dmg: 24, rate: 0.6, radius: 190, slowT: 2, shatter: 1, freeze: 0 },
@@ -1085,7 +1085,7 @@ const SUPERS = {
       { id: 'rapid', name: 'Rapid Chill',  desc: '+18% blast rate',                      max: 5, apply: w => w.rate *= 1.18 },
       { id: 'shat',  name: 'Shatter',      desc: 'Slowed ants take +40% from the blast', max: 3, apply: w => w.shatter += 0.4 }
     ],
-    evo: { key: 'wide', name: 'Absolute Zero', desc: 'Blasts freeze ants solid, and frozen ants take triple damage', apply: w => { w.freeze = 1.5; w.shatter = Math.max(w.shatter, 3); } } }
+    evo: { key: 'wide', name: 'Absolute Zero', desc: 'Blasts freeze ants solid for a moment and hit chilled ants three times as hard', apply: w => { w.freeze = 0.6; w.shatter += 2; } } }
 };
 const SUPER_ORDER = ['tesla', 'missiles', 'saw', 'frost'];
 const HEAVY_K = { tesla: 0.4, missiles: 0.3, saw: 0.3, frost: 0.12 }; // frost is lowest because it hits everything around you at once
@@ -1096,8 +1096,8 @@ const GENERAL = [
   { id: 'magnet', ico: 'M', name: 'Snack Radar',     desc: 'Pull in seeds from further away',          max: 4, apply: p => p.magnet *= 1.5 },
   { id: 'orbit',  ico: 'O', name: 'Orange Orbit',    desc: 'An orange spins around you and bonks ants', max: 5, apply: p => { p.orbit++; p.orbitDmg += 4; } },
   { id: 'drone',  ico: 'D', name: 'Drone Buddy',     desc: 'A sidekick drone that shoots the nearest ant. More levels, faster and harder', max: 5, side: true, apply: p => { p.side = 'drone'; p.sideLv++; } },
-  { id: 'rang',   ico: 'B', name: 'Boomerang',       desc: 'A sidekick boomerang that hits ants going out and coming back. More levels, more boomerangs', max: 5, side: true, apply: p => { p.side = 'rang'; p.sideLv++; } },
-  { id: 'strike', ico: 'A', name: 'Chopper Pilot',   desc: 'Shorter airstrike cooldown and 4 more missiles', max: 3, apply: p => { p.strikeCdMax *= 0.75; p.strikeNeed = Math.round(p.strikeNeed * 0.8); p.missiles += 4; } },
+  { id: 'rang',   ico: 'B', name: 'Boomerang',       desc: 'A sidekick boomerang that hits ants going out and coming back. More levels, harder hits and more boomerangs', max: 5, side: true, apply: p => { p.side = 'rang'; p.sideLv++; } },
+  { id: 'strike', ico: 'A', name: 'Chopper Pilot',   desc: 'Airstrikes charge 20% faster, with a shorter cooldown and 4 more missiles', max: 3, apply: p => { p.strikeCdMax *= 0.75; p.strikeNeed = Math.round(p.strikeNeed * 0.8); p.missiles += 4; } },
   // a second tier that opens up in the Midnight Swamp, when the first set has usually run out
   { id: 'overclock', ico: 'X', from: 2, name: 'Overclock',    desc: '+8% damage from everything',                          max: 5, apply: p => p.dmgMul *= 1.08 },
   { id: 'frenzy',    ico: 'F', from: 2, name: 'Swamp Frenzy', desc: '+6% fire rate on your main gun',                      max: 4, apply: p => p.rateMul *= 1.06 },
@@ -1592,8 +1592,9 @@ function openLevelUp(src) {
   const path = PATHS[p.weapon], evo = EVOS[p.weapon], key = evo && path.upg.find(u => u.id === evo.key), gen = evo && GENERAL.find(u => u.id === evo.gen);
   const evoReady = evo && !p.evo && (p.wlv[evo.key] || 0) >= key.max && (p.upg[evo.gen] || 0) >= 1;
   const tip = $('evoTip'); tip.hidden = !evo || !!p.evo || evoReady;
-  if (!tip.hidden) tip.textContent = `Evolution: max out ${key.name} (${p.wlv[evo.key] || 0} of ${key.max}) and take ${gen.name}${p.upg[evo.gen] ? ' (done)' : ''} to unlock ${evo.name}.`;
-  const wpool = path.upg.filter(u => (p.wlv[u.id] || 0) < maxOf(u) && !G.banned.includes('w:' + u.id)).map(u => ({ ...u, weapon: true }));
+  if (!tip.hidden) tip.textContent = G.banned.includes('w:' + evo.key) || (G.banned.includes('g:' + evo.gen) && !p.upg[evo.gen]) ? `You binned an upgrade ${evo.name} needs, so it can't turn up this run.` : `Evolution: max out ${key.name} (${p.wlv[evo.key] || 0} of ${key.max}) and take ${gen.name}${p.upg[evo.gen] ? ' (done)' : ''} to unlock ${evo.name}.`;
+  const dud = u => (u.id === 'akimbo' && p.w.dual) || (u.id === 'split' && !p.w.dual) || (u.id === 'pen' && p.w.rail); // would do nothing right now
+  const wpool = path.upg.filter(u => !dud(u) && (p.wlv[u.id] || 0) < maxOf(u) && !G.banned.includes('w:' + u.id)).map(u => ({ ...u, weapon: true }));
   // sidekicks turn up from level 10, and once you have one only that one is offered
   const gpool = GENERAL.filter(u => (p.upg[u.id] || 0) < u.max && !G.banned.includes('g:' + u.id) && (!u.from || G.lap >= u.from) && (!u.side || (p.level >= 10 && (!p.side || p.side === u.id))));
   const take = arr => arr.length ? arr.splice(Math.floor(Math.random() * arr.length), 1)[0] : null;
@@ -1997,13 +1998,13 @@ function updateSuper(dt) {
       const cands = []; near(p.x, p.y, 520, a => { if (!a.dead && !a.under && !a.proxy && (a.alt || 0) <= 25) cands.push(a); });
       cands.sort((a, b) => b.hp - a.hp);
       if (cands.length) {
-        for (let i = 0; i < w.count; i++) { const t = cands[i % Math.min(cands.length, 6)], a = -Math.PI / 2 + (i - (w.count - 1) / 2) * 0.35;
+        for (let i = 0; i < w.count; i++) { const t = G.boss && i % 2 === 0 && cands.includes(G.boss) ? G.boss : cands[i % Math.min(cands.length, 6)], a = -Math.PI / 2 + (i - (w.count - 1) / 2) * 0.35;
           G.rockets.push({ x: p.x, y: p.y - 14, a, spd: 260, t, life: 3.2, dmg: w.dmg * tf, rad: w.radius, cluster: w.cluster }); }
         tone(220, 0.12, 'sawtooth', 0.025, 120);
       }
     } else if (p.sw === 'saw') {
       const t0 = nearest(p.x, p.y, 420, null);
-      if (t0) for (let i = 0; i < w.count; i++) { const a = Math.atan2(t0.y - p.y, t0.x - p.x) + (i - (w.count - 1) / 2) * 0.4;
+      if (t0) for (let i = 0; i < w.count; i++) { const a = Math.atan2(t0.y - p.y, t0.x - p.x) + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.4;
         G.saws.push({ x: p.x, y: p.y, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560, r: w.size, left: w.bounces, dmg: w.dmg * tf, hit: new Map(), spin: 0, life: 4, storm: w.storm }); }
     } else if (p.sw === 'frost') {
       G.frosts.push({ x: p.x, y: p.y, t: 0, rad: w.radius }); tone(1200, 0.25, 'sine', 0.03, -700);
@@ -2770,7 +2771,7 @@ function update(dt) {
     p.aim = turnTo(p.aim, want, dt * 20);
     if (wp === 'pyro') {
       p.firing = true; sfx.flame();
-      if (p.cd <= 0) { p.cd = 0.1 / p.rateMul; flameTick(want, gx, gy); }
+      if (p.cd <= 0) { p.cd = Math.max(p.cd, -dt) + 0.1 / p.rateMul; flameTick(want, gx, gy); }
       const m = muzzleOf('pyro', p.tier), fx = gx + Math.cos(want) * m, fy = gy + Math.sin(want) * m;
       for (let i = 0; i < (SET.low ? 2 : 4) && G.parts.length < 520; i++) {
         const a = want + rand(-w.cone, w.cone) * 0.8, s = w.range / 0.23 * rand(0.75, 1.05);
@@ -2785,12 +2786,12 @@ function update(dt) {
         const a = want + rand(-w.cone, w.cone) * 0.7, d = w.range * rand(0.65, 1);
         G.parts.push({ x: fx + Math.cos(a) * d, y: fy + Math.sin(a) * d, vx: rand(-15, 15), vy: rand(-50, -25), life: rand(0.6, 0.95), max: 0.95, smoke: true, size: rand(7, 12), fr: 0.98 });
       }
-    } else if (p.cd <= 0) {
+    } else for (let shots = 0; p.cd <= 0 && shots < 4; shots++) { // carry the leftover time over, so every bit of fire rate counts
       // the gunner winds up while it keeps firing; akimbo pistols take turns, so they fire twice as often
       let rate = w.rate * p.rateMul;
       if (wp === 'gunner') rate *= 1 + w.spin * p.spinT / 3;
       if (wp === 'pistolier' && w.dual) rate *= 2;
-      p.cd = 1 / rate;
+      p.cd = Math.max(p.cd, -dt) + 1 / rate;
       if (wp === 'pistolier' && w.dual && (p.alt = !p.alt)) {
         const g2x = p.x + p.face * (PAW_X - 6), g2y = p.y + PAW_Y + 3;
         let a2 = want;
@@ -2863,15 +2864,15 @@ function update(dt) {
       for (const a of G.ants) { if (a.dead || a.under) continue; const dd = (a.x - dx2) ** 2 + (a.y - dy2) ** 2; if (dd < bd) { bd = dd; tgt = a; } }
       if (tgt) {
         G.droneCd = 0.7 / (1 + 0.25 * (p.sideLv - 1)); const ang = Math.atan2(tgt.y - dy2, tgt.x - dx2); G.drone.aim = ang;
-        addBullet(dx2, dy2, ang, 700, 420, { dmg: 9 * (1 + 0.45 * (p.sideLv - 1)) * (1 + G.t / 240), src: 'drone' });
+        addBullet(dx2, dy2, ang, 700, 420, { dmg: Math.max(9 * (1 + 0.45 * (p.sideLv - 1)) * (1 + G.t / 240), gunDps(p) * 0.045 * p.sideLv), src: 'drone' });
       }
     }
   } else if (p.side === 'rang' && (G.rangCd -= dt) <= 0) {
-    let tgt = null, bd = 320 * 320;
+    let tgt = null, bd = 200 * 200;
     for (const a of G.ants) { if (a.dead || a.under) continue; const dd = (a.x - p.x) ** 2 + (a.y - p.y) ** 2; if (dd < bd) { bd = dd; tgt = a; } }
     if (tgt) {
       G.rangCd = 1.5; const n = 1 + Math.floor((p.sideLv - 1) / 2), base = Math.atan2(tgt.y - p.y, tgt.x - p.x);
-      for (let i = 0; i < n; i++) G.rangs.push({ x: p.x, y: p.y, a: base + (i - (n - 1) / 2) * 0.55, t: 0, spin: 0, hit: new Set(), dmg: 11 * (1 + 0.4 * (p.sideLv - 1)) * (1 + G.t / 240) });
+      for (let i = 0; i < n; i++) G.rangs.push({ x: p.x, y: p.y, a: base + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.55, t: 0, spin: 0, hit: new Set(), dmg: Math.max(11 * (1 + 0.4 * (p.sideLv - 1)) * (1 + G.t / 240), gunDps(p) * 0.075 * p.sideLv) });
     }
   }
   for (const r of G.rangs) {
@@ -2895,7 +2896,7 @@ function update(dt) {
     G.orbA += dt * 3.2;
     for (let i = 0; i < p.orbit; i++) {
       const ang = G.orbA + i * Math.PI * 2 / p.orbit, ox = p.x + Math.cos(ang) * 72, oy = p.y + Math.sin(ang) * 72;
-      near(ox, oy, 40, a => { if (!a.dead && a.orbHit <= 0 && (a.x - ox) ** 2 + (a.y - oy) ** 2 < (a.r + 11) ** 2) { a.orbHit = 0.35; hitAnt(a, p.orbitDmg, 'orbit'); burst(ox, oy, '#ff9a1f', 3, 90, 2); } });
+      near(ox, oy, 40, a => { if (!a.dead && a.orbHit <= 0 && (a.x - ox) ** 2 + (a.y - oy) ** 2 < (a.r + 11) ** 2) { a.orbHit = 0.35; hitAnt(a, Math.max(p.orbitDmg * (1 + G.t / 240), gunDps(p) * 0.12), 'orbit'); burst(ox, oy, '#ff9a1f', 3, 90, 2); } });
     }
   }
 
@@ -4598,6 +4599,7 @@ function frame(now) {
   const gap = now - last, dt = Math.min(0.05, gap / 1000); last = now; slowCheck(gap);
   pollPad(dt);
   if (away && state === 'play') { away = false; pause(true); }
+  if (state === 'play' && G.death) state = 'bossdeath'; // the boss fell while a card was up
   if (state === 'play') { G.hsCd -= dt; if (G.hitStop > 0) G.hitStop -= dt; else update(dt); if (G && (++hudTick & 3) === 0) hud(); }
   else if (state === 'intro') updateIntro(dt);
   else if (state === 'bossdeath') updateDeath(dt);
