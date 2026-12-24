@@ -1515,9 +1515,9 @@ function usePickup(kind) {
 }
 
 // first-run tips: each one shows once, ever, and waits its turn if another pop-up is on screen
-const showToast = t => { if (G.toast && G.toast.life > 0.4) G.toastQ.push(t); else G.toast = t; }; // one at a time, none lost
+const showToast = t => { if (G.toastQ.length || (G.toast && G.toast.life > 0.4)) G.toastQ.push(t); else G.toast = t; }; // one at a time, none lost
 function tip(id, txt, sub) {
-  if (prog.tips[id] || (G.toast && G.toast.life > 0.4)) return;
+  if (prog.tips[id] || G.toastQ.length || (G.toast && G.toast.life > 0.4)) return;
   prog.tips[id] = 1; saveProg(); showToast({ txt, sub, life: 4.5, max: 4.5 });
 }
 function checkTips() {
@@ -2755,7 +2755,7 @@ function update(dt) {
     // nearest ant, and for split akimbo pistols the second nearest too
     let best2 = best; p.target2 = null;
     for (const a of G.ants) {
-      if (a.dead || a.under) continue; const dd = (a.x - p.x) ** 2 + (a.y - p.y) ** 2;
+      if (a.dead || a.under || a.charm > 0) continue; const dd = (a.x - p.x) ** 2 + (a.y - p.y) ** 2;
       if (dd < best) { best2 = best; p.target2 = target; best = dd; target = a; } else if (dd < best2 && (a.proxy || a) !== (target && (target.proxy || target))) { best2 = dd; p.target2 = a; }
     }
     // in a crowd the boss is hardly ever the nearest thing, so it barely got shot: aim at a boss in range
