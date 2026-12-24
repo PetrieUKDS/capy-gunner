@@ -1228,7 +1228,7 @@ function newGame() {
     p: { x: 0, y: 0, r: 17, hp: 100, maxHp: 100, speed: 175, magnet: 85, regen: 0, orbit: 0, orbitDmg: 14,
          xp: 0, level: 1, next: 5, inv: 0, aim: 0, aim2: 0, walk: 0, moving: false, flash: 0, flash2: 0, firing: false, spinT: 0, alt: false, target2: null,
          weapon: 'pistol', w: { ...PATHS.pistol.base }, wlv: {}, tier: 0, cd: 0, burstLeft: 0, burstT: 0, upg: {},
-         strike: 0, strikeNeed: 45, missiles: 12, strikeCd: 0, strikeCdMax: 25, hurtT: 0, face: 1, dmgMul: 1, rateMul: 1, xpMul: 1, rageT: 0, evo: null, slowed: false, side: null, sideLv: 0, sw: null, s: null, swlv: {}, swEvo: null, armor: 1, giant: 0, leech: 0, gas: 0, safeT: 0, kick: 0, ouch: 0, hop: 0 },
+         strike: 0, took: 0, strikeNeed: 45, missiles: 12, strikeCd: 0, strikeCdMax: 25, hurtT: 0, face: 1, dmgMul: 1, rateMul: 1, xpMul: 1, rageT: 0, evo: null, slowed: false, side: null, sideLv: 0, sw: null, s: null, swlv: {}, swEvo: null, armor: 1, giant: 0, leech: 0, gas: 0, safeT: 0, kick: 0, ouch: 0, hop: 0 },
     ants: [], splats: [], friends: [], fdrops: [], lobs: [], say: null, sayCd: 2, still: 0, lowSaid: false, bullets: [], spit: [], nades: [], booms: [], gems: [], melons: [], parts: [], texts: [], strikes: [], orbA: 0,
     chests: [], pickups: [], tunnels: [], puddles: [], clouds: [], rerolls: 0, banishes: 0, banished: 0, banned: [], banishing: false
   };
@@ -1451,7 +1451,9 @@ function damagePlayer(d, from) {
   const p = G.p; if (state !== 'play' || p.safeT > 0) return;
   if (G.hat === 'tophat' && G.hatCd <= 0) { hatVanish(); return; }
   if (from) G.stats.killer = from;
-  d *= G.D.dmg * p.armor;
+  // no single hit takes more than 35% of your health, and a pile-up can't take more than half at once
+  // (p.took drains away in update), so there is always a moment to get out
+  d = Math.min(d * G.D.dmg * p.armor, p.maxHp * 0.35, p.maxHp * 0.5 - p.took); if (d <= 0) return; p.took += d;
   if (G.hat === 'halo' && !G.hatUsed && p.hp - d <= 0) { hatRevive(); return; }
   p.hp -= d; p.hurtT = 1.5; G.shake = Math.max(G.shake, 6); G.bossClean = false;
   if (p.inv <= 0) { p.inv = 0.2; p.ouch = 1; say('bit', 0.3); sfx.hurt(); burst(p.x, p.y, '#e8503f', 6, 140, 3); buzz(35); }
@@ -1484,8 +1486,7 @@ function bite(a, p, dt) {
   if ((a.alt || 0) > 25 || a.under || a.biteCd > 0 || b.biteCd > 0) return;
   if ((a.x - p.x) ** 2 + (a.y - p.y) ** 2 < (a.r + p.r - 4) ** 2) {
     a.biteCd = b.biteCd = 0.9;
-    // bosses already scale with the lap and your health, so a touch never takes more than 35% of your max health
-    damagePlayer(b.boss ? Math.min(a.dmg, p.maxHp * 0.35) : a.dmg * (1 + G.t / 200), whoBit(a));
+    damagePlayer(b.boss ? a.dmg : a.dmg * (1 + G.t / 200), whoBit(a));
   }
 }
 function callStrike() {
@@ -1909,7 +1910,7 @@ function hatVanish() {
 const REVIVE_COINS = 150;
 function offerRevive() {
   state = 'revive'; $('revive').hidden = false; $('reviveMsg').hidden = true;
-  $('reviveBtn').disabled = false; $('reviveBtn').innerHTML = '&#9654; Watch an ad to revive';
+  $('reviveBtn').disabled = $('reviveNo').disabled = false; $('reviveBtn').innerHTML = '&#9654; Watch an ad to revive';
   $('reviveCoins').textContent = `Revive for ${REVIVE_COINS} coins (you have ${prog.coins})`; $('reviveCoins').disabled = prog.coins < REVIVE_COINS;
   setTimeout(() => $('reviveBtn').focus({ preventScroll: true }), 50);
 }
@@ -2110,7 +2111,8 @@ function bossUpdate(b, dt, p, dx, dy, d) {
   switch (b.kind) {
     case 'queen': case 'mecha': {
       b.a = turnTo(b.a, Math.atan2(dy, dx), dt * 2);
-      b.x += Math.cos(b.a) * b.spd * dt; b.y += Math.sin(b.a) * b.spd * dt; b.walk += dt * b.spd * 0.22;
+      const hurry = d > 420 ? b.spd * Math.min(4, d / 210) : b.spd; // too far behind: she picks up her skirts
+      b.x += Math.cos(b.a) * hurry * dt; b.y += Math.sin(b.a) * hurry * dt; b.walk += dt * hurry * 0.22;
       b.summon -= dt * fury;
       if (b.summon <= 0) {
         b.summon = b.kind === 'queen' ? 3.5 : 5;
@@ -2287,7 +2289,7 @@ function bossUpdate(b, dt, p, dx, dy, d) {
         b.a = turnTo(b.a, Math.atan2(dy, dx), dt * 3);
         if (b.stT <= 0) {
           if (b.hops >= 2 && d < 420) { b.st = 'aim'; b.stT = 0.75; b.tongueA = Math.atan2(dy, dx); b.hops = 0; tone(160, 0.4, 'square', 0.06, -40); }
-          else { const jd = Math.min(d, 300); b.st = 'hop'; b.hx0 = b.x; b.hy0 = b.y; b.hx1 = b.x + dx / (d || 1) * jd; b.hy1 = b.y + dy / (d || 1) * jd; b.stT = b.hopT = 0.85 / fury; tone(140, 0.25, 'square', 0.06, 80); }
+          else { const jd = Math.min(d, 300); b.st = 'hop'; b.hx0 = b.x; b.hy0 = b.y; b.hx1 = b.x + dx / (d || 1) * jd; b.hy1 = b.y + dy / (d || 1) * jd; b.stT = b.hopT = 0.85 * fury; /* stT runs at fury speed, so this keeps the hop dodgeable */ tone(140, 0.25, 'square', 0.06, 80); }
         }
       } else if (b.st === 'hop') {
         const t = clamp(1 - b.stT / b.hopT, 0, 1); b.x = b.hx0 + (b.hx1 - b.hx0) * t; b.y = b.hy0 + (b.hy1 - b.hy0) * t; b.alt = Math.sin(t * Math.PI) * 120;
@@ -2335,7 +2337,7 @@ function bossUpdate(b, dt, p, dx, dy, d) {
       } else if (b.st === 'dash') {
         b.x += Math.cos(b.dashA) * 720 * dt; b.y += Math.sin(b.dashA) * 720 * dt; b.alt = 0;
         if (!b.sucked && d < b.r + p.r + 6) {
-          b.sucked = true; damagePlayer(b.dmg * 1.2, BOSSES.skeeter.name); b.hp = Math.min(b.maxHp, b.hp + b.maxHp * 0.06);
+          b.sucked = true; const had = p.hp; damagePlayer(b.dmg * 1.2, BOSSES.skeeter.name); if (p.hp < had) b.hp = Math.min(b.maxHp, b.hp + b.maxHp * 0.02);
           burst(p.x, p.y, '#d02030', 12, 160, 4); G.texts.push({ x: b.x, y: b.y - 40, txt: 'SLURP!', life: 1, crit: true });
         }
         if (b.stT <= 0) { b.st = 'hover'; b.stT = 3.8; b.orbA = Math.atan2(b.y - p.y, b.x - p.x); }
@@ -2348,7 +2350,7 @@ function bossUpdate(b, dt, p, dx, dy, d) {
         b.fireCd -= dt * fury;
         if (b.fireCd <= 0) {
           b.fireCd = 2.6;
-          for (let i = 0; i < 3; i++) { const cx = p.x + (i ? rand(-150, 150) : p.vx || 0), cy = p.y + (i ? rand(-150, 150) : 0); G.clouds.push({ x: cx, y: cy, r: 62, t: 0, life: 5, warn: 0.9, tick: 0, dmg: 7 * b.pow, rot: rand(0, 6) }); }
+          for (let i = 0; i < 3; i++) { const cx = p.x + (i ? rand(-150, 150) : (b.pvx || 0) * 0.5), cy = p.y + (i ? rand(-150, 150) : (b.pvy || 0) * 0.5); G.clouds.push({ x: cx, y: cy, r: 62, t: 0, life: 5, warn: 0.9, tick: 0, dmg: 7 * b.pow, rot: rand(0, 6) }); }
           burst(b.x, b.y - b.r, '#c070ff', 14, 160, 5); noise(0.4, 0.12, 1500);
         }
         if (b.stT <= 0) { b.st = 'sink'; b.stT = 0.6; noise(0.6, 0.12, 300); }
@@ -2597,7 +2599,7 @@ function update(dt) {
       for (const sd of [-1, 1]) G.parts.push({ x: p.x + sd * 7 - mx * 8, y: p.y + 17, vx: -mx * 30 + sd * 12, vy: -my * 20 - 12, life: 0.4, max: 0.4, smoke: true, dust: true, size: rand(2.5, 4), fr: 0.92 });
   }
   for (const q of G.steps) q.t += dt; while (G.steps.length && G.steps[0].t > 1.6) G.steps.shift();
-  p.safeT = Math.max(0, p.safeT - dt);
+  p.safeT = Math.max(0, p.safeT - dt); p.took = Math.max(0, p.took - p.maxHp * dt);
   p.inv = Math.max(0, p.inv - dt); p.flash = Math.max(0, p.flash - dt); p.flash2 = Math.max(0, p.flash2 - dt); p.strikeCd = Math.max(0, p.strikeCd - dt);
   p.hurtT = Math.max(0, p.hurtT - dt);
   G.sayCd -= dt; if (G.say && (G.say.life -= dt) <= 0) G.say = null;
@@ -3778,6 +3780,9 @@ function draw() {
   }
 
   drawSteps(inV);
+  if (G.boss && G.boss.st === 'hop') { const b = G.boss; // where the Bog King will land
+    ctx.strokeStyle = 'rgba(255,80,50,0.9)'; ctx.lineWidth = 3; ctx.setLineDash([9, 7]); ctx.beginPath(); ctx.arc(b.hx1, b.hy1, 115, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(255,80,50,0.12)'; ctx.fill(); }
   // melons
   for (const m of G.melons) if (inV(m.x, m.y)) {
     ctx.fillStyle = '#2f8a2a'; ctx.beginPath(); ctx.arc(m.x, m.y, 13, 0, Math.PI); ctx.fill();
