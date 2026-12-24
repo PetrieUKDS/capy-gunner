@@ -29,7 +29,7 @@ rep("  ZOOM = Math.max(0.8, Math.min(1, Math.min(W, H) / 720));", "  ZOOM = wind
 rep(".connect(AC.destination)", ".connect(window.__OUT || AC.destination)", 2)  # the sound-effect compressor and the music mix
 rep("const TOUCH = matchMedia('(pointer: coarse)').matches,", "const TOUCH = false,")
 rep("function frame(now) {\n", "function frame(now) {\n  if (window.__manual) { last = now; requestAnimationFrame(frame); return; }\n")
-hook = """window.__t = { get G() { return G; }, get state() { return state; }, set state(v) { state = v; }, get AC() { return AC; }, cv, audio, start, update, draw, updateIntro, updateDeath,
+hook = """window.__t = { get G() { return G; }, get state() { return state; }, set state(v) { state = v; }, get AC() { return AC; }, cv, audio, start, update, draw, usePickup, updateIntro, updateDeath,
   skipIntro, spawnBoss, openLevelUp, callStrike, pad, prog, BOSSES, SET, biomeNow, hud };
 """
 i = s.rindex('})();\n</script>')

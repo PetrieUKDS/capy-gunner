@@ -69,8 +69,10 @@ window.VIDEO = (() => {
     prefix = o.prefix || SHAPE; recording = true;
     draw(); // first frame: the cover
 
-    // 1. the swarm, with the title fading out (about 4.5 s), charging the airstrike near the end
-    await play(4.5, { each: s => { if (s > 3.6) { const p = G.p; p.strike = p.strikeNeed; p.strikeCd = 0; } } });
+    // 1. the swarm, with the title fading out (about 4.5 s), a freeze bomb at 2.9 s (v61's ice),
+    // and the airstrike charging near the end
+    let froze = false;
+    await play(4.5, { each: s => { if (s > 2.9 && !froze) { froze = true; T.usePickup('freeze'); } if (s > 3.6) { const p = G.p; p.strike = p.strikeNeed; p.strikeCd = 0; } } });
     // 2. an airstrike (3 s)
     T.callStrike(); G.banner = null; await play(3.0); log.push('strike at ' + t.toFixed(1));
     // 3. the Queen arrives: a short look at the entrance, then the fight

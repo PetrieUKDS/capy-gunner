@@ -1,4 +1,4 @@
-# Capybara with a Gun: what's new in version 60
+# Capybara with a Gun: what's new in version 61
 
 Changes since the Basic Launch (version 40). The resubmission note for CrazyGames can be cut down from this.
 
@@ -28,6 +28,7 @@ Changes since the Basic Launch (version 40). The resubmission note for CrazyGame
 
 ## Feel
 
+- **Stuns and burns look like what caused them:** frozen ants sit in blocks of ice that crack and shatter, shocked ants crawl with sparks, dazed ones see stars, and burning ants and bosses really catch fire.
 - New sound effects, a fuller soundtrack with a snare and earlier layers, and a balance where the music comes through the gunfire.
 - The capybara's gun kicks, it squashes when bitten and hops on a level-up. Kills leave splats and seeds pop out with a bounce.
 - Vibration can be switched off in Settings.
