@@ -1,0 +1,8 @@
+{
+  "name": "capybara-bots",
+  "private": true,
+  "type": "module",
+  "description": "Headless bot testing for Capybara with a Gun. Not part of the game.",
+  "scripts": { "swarm": "node swarm.mjs" },
+  "dependencies": { "jsdom": "^26.0.0" }
+}
