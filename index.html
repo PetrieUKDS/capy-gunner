@@ -322,6 +322,8 @@ body.bighud .strike span { width: 98px; height: 98px; font-size: 19px; }
 .sbtn.buy { border-color: var(--orange); color: var(--orange); }
 .pips { color: var(--orange); letter-spacing: 2px; font-size: 12px; }
 .coins { font: 22px var(--display); color: #ffd23a; }
+.shopall { display: grid; gap: 10px; } .shopall .wh { margin: 8px 0 -4px; } .shopnote { margin: 0; text-align: left; font-size: 13px; color: var(--muted); }
+#shopCoins { position: sticky; top: 0; z-index: 2; background: #142016; border-radius: 8px; padding: 6px 0; }
 .summary { text-align: left; background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 13px; line-height: 1.45; }
 .summary summary { cursor: pointer; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; font-size: 12px; color: var(--orange); }
 .summary p { margin: 6px 0; } .summary b { color: var(--ink); }
@@ -499,9 +501,18 @@ a.ibtn { text-decoration: none; display: inline-flex; align-items: center; justi
 <div class="screen" id="shop" hidden>
   <div class="card">
     <h2>Shop</h2>
-    <p class="lede">Every run earns coins: 1 for every 25 ants, 1 for every 10 seconds survived, 5 per elite and 25 per boss. Upgrades here last forever.</p>
+    <p class="lede">Every run earns coins: 1 for every 25 enemies, 1 for every 10 seconds survived, 5 per elite and 25 per boss. Today's jobs and playing every day pay extra.</p>
     <div class="coins" id="shopCoins"></div>
-    <div class="shoplist" id="shopList"></div>
+    <div id="shopAll" class="shopall">
+      <h3 class="wh">Treats for your next run</h3><p class="shopnote">Used up when the run starts. Daily and weekly challenges leave them in the bag.</p>
+      <div class="shoplist" id="treatList"></div>
+      <h3 class="wh">Upgrades that last forever</h3>
+      <div class="shoplist" id="shopList"></div>
+      <h3 class="wh">Gun workshop</h3><p class="shopnote">+2% damage a level, forever, whenever you pick that path.</p>
+      <div class="shoplist" id="gunList"></div>
+      <h3 class="wh">Trails</h3><p class="shopnote">Just for showing off. Yours to keep.</p>
+      <div class="shoplist" id="trailList"></div>
+    </div>
     <button class="btn" id="shopDone" type="button">Done</button>
   </div>
 </div>
@@ -534,6 +545,7 @@ a.ibtn { text-decoration: none; display: inline-flex; align-items: center; justi
       <div><b id="rKills">0</b><span>enemies defeated</span></div>
       <div><b id="rLevel">1</b><span>level</span></div>
     </div>
+    <div class="coins" id="rCoins"></div>
     <div class="unlocks" id="unlocks" hidden></div>
     <details class="summary" open><summary>Run details</summary><div id="sumBody"></div></details>
     <div class="best" id="bestOver"></div>
@@ -549,7 +561,7 @@ a.ibtn { text-decoration: none; display: inline-flex; align-items: center; justi
 const $ = id => document.getElementById(id);
 const cv = $('cv');
 let ctx = cv.getContext('2d'); // swapped briefly to an offscreen context while baking sprites
-const GAME_VERSION = '59';
+const GAME_VERSION = '60';
 // player settings: volumes, effects toggles and a low-graphics mode for older phones
 const SET = Object.assign({ music: 0.8, sfx: 1, shake: true, flash: true, numbers: true, low: false, hivis: false, big: false, buzz: true }, (() => { try { return JSON.parse(localStorage.getItem('capy-settings') || '{}'); } catch (e) { return {}; } })());
 const saveSet = () => { try { localStorage.setItem('capy-settings', JSON.stringify(SET)); } catch (e) {} };
@@ -642,7 +654,7 @@ function showBest(m) {
 }
 // lifetime progress for unlocking skins, plus the chosen skin and hat (a per-player convenience)
 function loadProg() {
-  const d = { kills: 0, bosses: 0, best: 0, runs: 0, skin: 'classic', hat: 'orange', diff: 'normal', ach: {}, pathWins: {}, beaten: {}, seen: {}, gauntlet: 0, tips: {}, coins: 0, shop: {},
+  const d = { kills: 0, bosses: 0, best: 0, runs: 0, skin: 'classic', hat: 'orange', diff: 'normal', ach: {}, pathWins: {}, beaten: {}, seen: {}, gauntlet: 0, tips: {}, coins: 0, shop: {}, guns: {}, bag: {}, trails: {}, trail: '',
     time: 0, pathRuns: {}, modeRuns: {}, furthest: 0, coinsEarned: 0, evos: 0, bestKills: 0, bestLevel: 0 }; // these last ones count from v34
   try { Object.assign(d, JSON.parse(localStorage.getItem('capy-prog') || '{}')); } catch (e) {}
   const b = loadBest(); if (b) d.best = Math.max(d.best, b.time);
@@ -1198,7 +1210,7 @@ function newGame() {
   G = {
     hat: 'none', hatCd: 0, mines: [], xmark: null, fires: [], fireT: 0, fireTick: 0, slashes: [], hatUsed: false, hatFly: 0, cursed: null, curseCd: 0, vicT: 0,
     t: 0, kills: 0, leechN: 0, gassing: false, bossKills: 0, shake: 0, spawnAcc: 0, nextBoss: 120, mode: 'normal', D: rulesFor('normal'), hitStop: 0, hsCd: 0, flash: 0, flashCol: '255,255,255', toast: null,
-    nextElite: 45, nextPickup: 25, lap: 0, bioK: 1, coins: 0, droneA: 0, droneCd: 0, rangCd: 0, drone: null, rangs: [], swCd: 1, saws: [], rockets: [], zaps: [], frosts: [], superDue: false,
+    nextElite: 45, nextPickup: 25, lap: 0, bioK: 1, coins: 0, steps: [], treat: {}, droneA: 0, droneCd: 0, rangCd: 0, drone: null, rangs: [], swCd: 1, saws: [], rockets: [], zaps: [], frosts: [], superDue: false,
     stats: { dmg: {}, bosses: [], elites: 0, killer: 'the swarm' }, nextTunnel: 60, nextSap: 90, nextWave: 150, wave: null, dragonT: 0, chestsOpened: 0, bossClean: true, bossIdx: 0, boss: null, banner: null, intro: null, death: null, cam: { x: 0, y: 0 },
     p: { x: 0, y: 0, r: 17, hp: 100, maxHp: 100, speed: 175, magnet: 85, regen: 0, orbit: 0, orbitDmg: 14,
          xp: 0, level: 1, next: 5, inv: 0, aim: 0, aim2: 0, walk: 0, moving: false, flash: 0, flash2: 0, firing: false, spinT: 0, alt: false, target2: null,
@@ -1430,6 +1442,7 @@ function damagePlayer(d, from) {
   if (G.hat === 'halo' && !G.hatUsed && p.hp - d <= 0) { hatRevive(); return; }
   p.hp -= d; p.hurtT = 1.5; G.shake = Math.max(G.shake, 6); G.bossClean = false;
   if (p.inv <= 0) { p.inv = 0.2; p.ouch = 1; say('bit', 0.3); sfx.hurt(); burst(p.x, p.y, '#e8503f', 6, 140, 3); buzz(35); }
+  if (p.hp <= 0 && G.treat.wind) { G.treat.wind = 0; standUp(); G.banner = { txt: 'SECOND WIND!', life: 2.2 }; return; }
   if (p.hp <= 0) { p.hp = 0; if (window.__capyReviveAd && !G.adRevived && G.t > 30) offerRevive(); else gameOver(); }
 }
 const TYPE_NAME = { worker: 'a worker ant', runner: 'a runner ant', soldier: 'a soldier ant', spitter: 'a spitter ant', cyber: 'a cyber ant', driller: 'a driller ant', jet: 'a jet ant', laser: 'a laser ant', mech: 'a mech ant' };
@@ -1634,7 +1647,7 @@ function openPathChoice(box) {
     b.innerHTML = `<canvas width="240" height="76" aria-hidden="true"></canvas><span><strong>${P.name}</strong><small>${P.blurb}</small></span><kbd>${i + 1}</kbd>`;
     const g = b.querySelector('canvas').getContext('2d');
     g.translate(id === 'sniper' ? 62 : id === 'pistolier' ? 104 : 88, id === 'pistolier' ? 30 : 40); g.scale(2.3, 2.3); drawGun(g, id, 2, false, false);
-    b.onclick = () => { gc('path/' + id); p.weapon = id; p.w = { ...P.base }; p.cd = 0; G.banner = { txt: P.name.toUpperCase() + ' PATH!', life: 2 }; closeLevelUp(); };
+    b.onclick = () => { gc('path/' + id); p.weapon = id; p.w = { ...P.base }; p.dmgMul *= gunMul(id); p.cd = 0; G.banner = { txt: P.name.toUpperCase() + ' PATH!', life: 2 }; closeLevelUp(); };
     box.appendChild(b);
   });
   $('levelup').hidden = false;
@@ -1888,7 +1901,10 @@ function offerRevive() {
   setTimeout(() => $('reviveBtn').focus({ preventScroll: true }), 50);
 }
 function doRevive() {
-  const p = G.p; G.adRevived = true; $('revive').hidden = true; state = 'play'; last = performance.now();
+  G.adRevived = true; $('revive').hidden = true; state = 'play'; last = performance.now(); standUp();
+}
+function standUp() { // back up at half health, with a moment's peace
+  const p = G.p;
   p.hp = Math.round(p.maxHp * 0.5); p.safeT = 2.5; p.hop = 1;
   G.banner = { txt: 'BACK ON YOUR FEET!', life: 2.2 }; G.flash = 0.5; G.flashCol = '255,245,190';
   for (const t of nearestFoes(200, 340)) if (!t.boss) { const d = Math.hypot(t.x - p.x, t.y - p.y) || 1; t.x += (t.x - p.x) / d * 160; t.y += (t.y - p.y) / d * 160; t.frozen = Math.max(t.frozen || 0, 1.2); }
@@ -2561,9 +2577,13 @@ function update(dt) {
   p.moving = ml > 0.05;
   if (p.moving) { // a little puff of dust at each footfall
     const was = Math.sin(p.walk); p.walk += dt * 14;
+    if (G.trailOn && (G.stepD = (G.stepD || 0) + p.speed * slow * dt) > 13) {
+      G.stepD = 0; G.steps.push({ x: p.x - mx * 14 + rand(-9, 9), y: p.y + 14 - my * 8 + rand(-5, 5), t: 0, r: rand(0, 6.283), n: G.stepN = (G.stepN || 0) + 1 }); if (G.steps.length > (SET.low ? 24 : 60)) G.steps.shift();
+    }
     if (!SET.low && Math.sign(Math.sin(p.walk)) !== Math.sign(was) && G.parts.length < 480)
       for (const sd of [-1, 1]) G.parts.push({ x: p.x + sd * 7 - mx * 8, y: p.y + 17, vx: -mx * 30 + sd * 12, vy: -my * 20 - 12, life: 0.4, max: 0.4, smoke: true, dust: true, size: rand(2.5, 4), fr: 0.92 });
   }
+  for (const q of G.steps) q.t += dt; while (G.steps.length && G.steps[0].t > 1.6) G.steps.shift();
   p.safeT = Math.max(0, p.safeT - dt);
   p.inv = Math.max(0, p.inv - dt); p.flash = Math.max(0, p.flash - dt); p.flash2 = Math.max(0, p.flash2 - dt); p.strikeCd = Math.max(0, p.strikeCd - dt);
   p.hurtT = Math.max(0, p.hurtT - dt);
@@ -3744,6 +3764,7 @@ function draw() {
     }
   }
 
+  drawSteps(inV);
   // melons
   for (const m of G.melons) if (inV(m.x, m.y)) {
     ctx.fillStyle = '#2f8a2a'; ctx.beginPath(); ctx.arc(m.x, m.y, 13, 0, Math.PI); ctx.fill();
@@ -4061,8 +4082,14 @@ function start(mode) {
   p.xpMul *= 1 + 0.04 * sh('xp'); p.strikeNeed = Math.round(p.strikeNeed * (1 - 0.06 * sh('strike')));
   G.rerolls = 1 + sh('reroll'); G.banishes = 1 + sh('banish'); // one of each free, more from the shop
   p.speed *= 1 + (bn.speed || 0); p.maxHp = p.hp = Math.round(p.maxHp * (1 + (bn.hp || 0)) * D.php);
+  // treats bought for this run; the challenges are the same for everyone, so they leave the bag alone
+  G.treat = {}; if (mode !== 'daily' && mode !== 'weekly') { G.treat = prog.bag; prog.bag = {}; saveProg(); }
+  if (G.treat.lunch) p.maxHp = p.hp = p.maxHp + 30;
+  if (G.treat.pilot) p.strike = p.strikeNeed;
+  if (G.treat.crate) G.chests.push({ x: p.x + 110, y: p.y });
+  G.trailOn = prog.trails[prog.trail] ? prog.trail : '';
   if (mode === 'daily') { // the daily challenge hands you today's path straight away
-    const r = dailyRules(); p.weapon = r.path; p.w = { ...PATHS[r.path].base };
+    const r = dailyRules(); p.weapon = r.path; p.w = { ...PATHS[r.path].base }; p.dmgMul *= gunMul(r.path);
     G.banner = { txt: 'DAILY: ' + PATHS[r.path].name.toUpperCase() + ' + ' + r.mod.name.toUpperCase(), life: 3 };
   } else if (mode === 'weekly') G.banner = { txt: 'WEEKLY: ' + weeklyRules().mods.map(m => m.name.toUpperCase()).join(' + '), life: 3 };
   else if (mode !== 'normal') G.banner = { txt: MODE_NAME[mode].toUpperCase() + ' MODE', life: 2 };
@@ -4095,7 +4122,7 @@ function gameOver() {
   const p = G.p; prog.time += G.t; prog.coinsEarned += G.coins; prog.modeRuns[m] = (prog.modeRuns[m] || 0) + 1; prog.furthest = Math.max(prog.furthest, G.lap);
   if (p.weapon !== 'pistol') prog.pathRuns[p.weapon] = (prog.pathRuns[p.weapon] || 0) + 1;
   prog.evos += (p.evo ? 1 : 0) + (p.swEvo ? 1 : 0); prog.bestKills = Math.max(prog.bestKills, G.kills); prog.bestLevel = Math.max(prog.bestLevel, p.level);
-  saveProg(); G.share = shareText(isBest);
+  saveProg(); G.share = shareText(isBest); $('rCoins').textContent = `+${G.coins} coin${G.coins === 1 ? '' : 's'} \u00b7 ${prog.coins.toLocaleString()} to spend`;
   $('sumBody').innerHTML = runSummary(); $('bugOver').href = bugUrl();
   const fresh = SKINS.concat(HATS).filter(it => isUnlocked(it) && !before.includes(it));
   const box = $('unlocks'); box.hidden = !fresh.length;
@@ -4389,19 +4416,60 @@ const SHOP = [
 let shopFrom = 'menu';
 function openShop(from) { shopFrom = from; $('menu').hidden = true; $('over').hidden = true; $('shop').hidden = false; buildShop(); setTimeout(() => $('shopDone').focus({ preventScroll: true }), 50); }
 function closeShop() { $('shop').hidden = true; if (shopFrom === 'over') $('over').hidden = false; else { $('menu').hidden = false; buildMenu(); } }
+// one-run treats: always worth a few coins, however long you've played
+const TREATS = [
+  { id: 'lunch', name: 'Packed Lunch',     desc: '+30 max health for one run', cost: 30 },
+  { id: 'pilot', name: 'Pilot on Standby', desc: 'Start with the airstrike ready', cost: 20 },
+  { id: 'crate', name: 'Mystery Crate',    desc: 'Start next to a treasure chest', cost: 60 },
+  { id: 'wind',  name: 'Second Wind',      desc: 'Get back up once, at half health', cost: 120 }
+];
+// the long game: ten levels for each gun, 100 coins more each time
+const GUN_MAX = 10, gunCost = lv => 100 * (lv + 1), gunMul = id => 1 + 0.02 * (prog.guns[id] || 0);
+const TRAILS = [
+  { id: 'petals',  name: 'Petals',      cost: 500 },
+  { id: 'bubbles', name: 'Bubbles',     cost: 1000 },
+  { id: 'hearts',  name: 'Hearts',      cost: 2000 },
+  { id: 'embers',  name: 'Hot Paws',    cost: 3500 },
+  { id: 'rainbow', name: 'Rainbow',     cost: 6000 },
+  { id: 'gold',    name: 'Solid Gold',  cost: 10000 }
+];
+function drawSteps(inV) {
+  const k = G.trailOn; if (!k) return;
+  for (const q of G.steps) {
+    const f = 1 - q.t / 1.6; if (f <= 0 || !inV(q.x, q.y)) continue;
+    ctx.save(); ctx.globalAlpha = Math.min(1, f * 1.6); ctx.translate(q.x, q.y); ctx.beginPath();
+    if (k === 'petals') { ctx.rotate(q.r + q.t); ctx.fillStyle = q.n % 3 ? '#ffb7d0' : '#ffe3ec'; ctx.ellipse(0, 0, 6, 3.4, 0, 0, 6.283); ctx.fill(); }
+    else if (k === 'bubbles') { const r = 3 + q.n % 4 + q.t * 2; ctx.translate(0, -q.t * 16); ctx.fillStyle = 'rgba(150,220,255,0.3)'; ctx.strokeStyle = '#c9f1ff'; ctx.lineWidth = 1.5; ctx.arc(0, 0, r, 0, 6.283); ctx.fill(); ctx.stroke(); }
+    else if (k === 'hearts') { const r = 3.4 + 2 * f; ctx.translate(0, -q.t * 8); ctx.fillStyle = q.n % 2 ? '#ff5d7a' : '#ff9ab0'; ctx.moveTo(0, r * 1.5); ctx.bezierCurveTo(-r * 2.4, 0, -r * 1.2, -r * 1.7, 0, -r * 0.5); ctx.bezierCurveTo(r * 1.2, -r * 1.7, r * 2.4, 0, 0, r * 1.5); ctx.fill(); }
+    else if (k === 'embers') { ctx.fillStyle = f > 0.7 ? '#ffe27a' : f > 0.4 ? '#ff8a2a' : '#a8331a'; ctx.ellipse(0, 0, 7 * f + 1, 4 * f + 1, 0, 0, 6.283); ctx.fill(); }
+    else if (k === 'rainbow') { ctx.fillStyle = `hsl(${q.n * 24 % 360},95%,62%)`; ctx.arc(0, 0, 3 + 4 * f, 0, 6.283); ctx.fill(); }
+    else { const r = 3 + 4 * Math.abs(Math.sin(q.n + q.t * 5)); ctx.rotate(q.r); ctx.fillStyle = q.n % 2 ? '#ffd23a' : '#fff2b0'; ctx.moveTo(0, -r); ctx.quadraticCurveTo(0, 0, r, 0); ctx.quadraticCurveTo(0, 0, 0, r); ctx.quadraticCurveTo(0, 0, -r, 0); ctx.quadraticCurveTo(0, 0, 0, -r); ctx.fill(); }
+    ctx.restore();
+  }
+}
+const pips = (n, max) => `<span class="pips">${'\u25cf'.repeat(n)}${'\u25cb'.repeat(max - n)}</span>`;
 function buildShop(keep) {
   $('shopCoins').textContent = prog.coins.toLocaleString() + ' coins';
-  $('shopList').innerHTML = SHOP.map(it => {
-    const lv = prog.shop[it.id] || 0, cost = it.cost * (lv + 1), maxed = lv >= it.max;
-    return `<div class="shoprow"><span>${it.name} <span class="pips">${'\u25cf'.repeat(lv)}${'\u25cb'.repeat(it.max - lv)}</span><small>${it.desc}${it.each ? '' : ' per level'}</small></span>` +
-      `<button class="sbtn buy" type="button" data-id="${it.id}" ${maxed || prog.coins < cost ? 'disabled' : ''}>${maxed ? 'Maxed' : 'Buy \u00b7 ' + cost}</button></div>`;
-  }).join('');
-  if (keep) { const b = $('shopList').querySelector(`[data-id="${keep}"]`); (b && !b.disabled ? b : $('shopDone')).focus({ preventScroll: true }); }
+  const row = (kind, id, name, small, label, off, on) => `<div class="shoprow"><span>${name}${small ? `<small>${small}</small>` : ''}</span>` +
+    `<button class="sbtn${on === undefined ? ' buy' : ''}" type="button" data-kind="${kind}" data-id="${id}"${on === undefined ? '' : ` aria-pressed="${on}"`} ${off ? 'disabled' : ''}>${label}</button></div>`;
+  const price = c => 'Buy \u00b7 ' + c.toLocaleString();
+  $('treatList').innerHTML = TREATS.map(it => row('treat', it.id, it.name, it.desc, prog.bag[it.id] ? 'Packed' : price(it.cost), prog.bag[it.id] || prog.coins < it.cost)).join('');
+  $('shopList').innerHTML = SHOP.map(it => { const lv = prog.shop[it.id] || 0, c = it.cost * (lv + 1), full = lv >= it.max;
+    return row('shop', it.id, `${it.name} ${pips(lv, it.max)}`, it.desc + (it.each ? '' : ' per level'), full ? 'Maxed' : price(c), full || prog.coins < c); }).join('');
+  $('gunList').innerHTML = Object.keys(PATHS).map(id => { const lv = prog.guns[id] || 0, full = lv >= GUN_MAX;
+    return row('gun', id, `${PATHS[id].name} ${pips(lv, GUN_MAX)}`, lv ? `+${lv * 2}% damage so far` : '', full ? 'Maxed' : price(gunCost(lv)), full || prog.coins < gunCost(lv)); }).join('');
+  $('trailList').innerHTML = TRAILS.map(it => prog.trails[it.id] ? row('trail', it.id, it.name, '', prog.trail === it.id ? 'On' : 'Off', false, prog.trail === it.id) : row('trail', it.id, it.name, '', price(it.cost), prog.coins < it.cost)).join('');
+  if (keep) { const b = $('shopAll').querySelector(keep); (b && !b.disabled ? b : $('shopDone')).focus({ preventScroll: true }); }
 }
-$('shopList').onclick = e => {
-  const b = e.target.closest('button'); if (!b || b.disabled) return; const it = SHOP.find(x => x.id === b.dataset.id), lv = prog.shop[it.id] || 0, cost = it.cost * (lv + 1);
-  if (prog.coins < cost || lv >= it.max) return;
-  prog.coins -= cost; prog.shop[it.id] = lv + 1; saveProg(); sfx.level(); buildShop(it.id);
+$('shopAll').onclick = e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const { kind, id } = b.dataset, pay = c => { if (prog.coins < c) return false; prog.coins -= c; return true; };
+  if (kind === 'treat') { if (prog.bag[id] || !pay(TREATS.find(x => x.id === id).cost)) return; prog.bag[id] = 1; }
+  else if (kind === 'shop') { const it = SHOP.find(x => x.id === id), lv = prog.shop[id] || 0; if (lv >= it.max || !pay(it.cost * (lv + 1))) return; prog.shop[id] = lv + 1; }
+  else if (kind === 'gun') { const lv = prog.guns[id] || 0; if (lv >= GUN_MAX || !pay(gunCost(lv))) return; prog.guns[id] = lv + 1; }
+  else if (prog.trails[id]) prog.trail = prog.trail === id ? '' : id;
+  else { if (!pay(TRAILS.find(x => x.id === id).cost)) return; prog.trails[id] = 1; prog.trail = id; }
+  saveProg(); sfx.level(); buildShop(`[data-kind="${kind}"][data-id="${id}"]`);
 };
 $('shopBtn').onclick = () => openShop('menu'); $('overShop').onclick = () => openShop('over'); $('shopDone').onclick = closeShop;
 
