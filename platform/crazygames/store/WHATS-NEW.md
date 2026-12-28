@@ -1,4 +1,4 @@
-# Capybara with a Gun: what's new in version 61
+# Capybara with a Gun: what's new in version 62
 
 Changes since the Basic Launch (version 40). The resubmission note for CrazyGames can be cut down from this.
 
@@ -32,6 +32,7 @@ Changes since the Basic Launch (version 40). The resubmission note for CrazyGame
 - New sound effects, a fuller soundtrack with a snare and earlier layers, and a balance where the music comes through the gunfire.
 - The capybara's gun kicks, it squashes when bitten and hops on a level-up. Kills leave splats and seeds pop out with a bounce.
 - Vibration can be switched off in Settings.
+- On iPhones the game no longer takes over the sound, so players can listen to their own music (Settings, Music 0%).
 
 ## Fixes and smoothing
 
