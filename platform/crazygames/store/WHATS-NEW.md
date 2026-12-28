@@ -1,15 +1,23 @@
-# Capybara with a Gun: what's new in version 63
+# Capybara with a Gun: what's new in version 64
 
 Changes since the Basic Launch (version 40). The resubmission note for CrazyGames can be cut down from this.
 
 ## A faster first minute
 
+- The armed capybara is on the start screen, gunning down ants above the Play button.
+- More weak ants from the first second, quicker first level-ups, a chest-carrying elite at 24 seconds (with the airstrike ready on a first run) and the first boss at about 1:15.
+- Beating the first boss gives you a second, heavy weapon. It used to arrive at about ten minutes.
 - A first visit opens on one big Play button instead of the full menu, and a run starts busy: ants arrive within a couple of seconds.
 - On phones the camera is about 30% closer, so the capybara and the ants are easy to see.
 - The first weapon choice offers three paths in compact cards that fit on one screen. The instructions fold away under "How to play".
 
 ## A fairer first area
 
+- When a crowd piles on, the capybara shoves it back. A health bar sits under the capybara and red creeps in from the edges from half health.
+- Stronger builds now beat bosses faster. Boss introductions are shorter, and the name card no longer covers the boss.
+- A first run always earns enough coins to buy something, and the results card shows the next thing to unlock.
+- Every upgrade has its own picture, and one of the first few level-ups always offers one that changes how the gun fires.
+- Crowded fights are easier to read: fewer, merged damage numbers, and the capybara stands out from the swarm.
 - New players get much further: ants arrive and speed up more slowly at first, ease off during the first area's bosses, and the first big wave comes later. The later areas are tougher than before.
 - No single hit can take more than 35% of your health, and a crowd can't finish you off in an instant.
 - The shotgun, sniper, flamethrower and grenades all start stronger, and every level of a fire-rate upgrade now counts.
