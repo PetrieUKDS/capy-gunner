@@ -561,7 +561,7 @@ a.ibtn { text-decoration: none; display: inline-flex; align-items: center; justi
 const $ = id => document.getElementById(id);
 const cv = $('cv');
 let ctx = cv.getContext('2d'); // swapped briefly to an offscreen context while baking sprites
-const GAME_VERSION = '61';
+const GAME_VERSION = '62';
 // player settings: volumes, effects toggles and a low-graphics mode for older phones
 const SET = Object.assign({ music: 0.8, sfx: 1, shake: true, flash: true, numbers: true, low: false, hivis: false, big: false, buzz: true }, (() => { try { return JSON.parse(localStorage.getItem('capy-settings') || '{}'); } catch (e) { return {}; } })());
 const saveSet = () => { try { localStorage.setItem('capy-settings', JSON.stringify(SET)); } catch (e) {} };
@@ -671,7 +671,13 @@ let prog = loadProg();
 /* ---------- sound ---------- */
 let AC = null, muted = false, lastShot = 0, lastFlame = 0, lastBoom = 0, lastSquish = 0, lastGem = 0, gemRun = 0;
 // iOS parks the context as 'interrupted' after a call or app switch, not just 'suspended', so resume on anything but 'running'
-function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state !== 'running' && AC.state !== 'closed') AC.resume().catch(() => {}); }
+// On iPhones a page can stop whatever the player is already listening to. 'ambient' says our sound may mix with it.
+// (Safari 16.4+; other browsers have no audioSession.) It has to be set before the context starts.
+try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {}
+const silent = () => muted || (!SET.music && !SET.sfx);
+// with the sound off, let go of the phone's audio altogether
+function audioSync() { if (silent()) { if (AC && AC.state === 'running') AC.suspend().catch(() => {}); } else audio(); }
+function audio() { if (silent()) return; if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state !== 'running' && AC.state !== 'closed') AC.resume().catch(() => {}); }
 // every sound effect goes through one compressor, so layered sounds can hit harder without clipping
 let SFXBUS = null;
 function sfxBus() {
@@ -803,7 +809,7 @@ function musicStep(i, t, S, boss, lvl, spb) {
   if (boss && b === 0) mNote(NOTE(ch[0] + 24), t, spb * 7, 'sawtooth', 0.025);
 }
 function musicTick() {
-  if (!AC || muted || !G || !['play', 'levelup', 'intro', 'bossdeath'].includes(state)) { music.next = 0; return; }
+  if (!AC || muted || !SET.music || !G || !['play', 'levelup', 'intro', 'bossdeath'].includes(state)) { music.next = 0; return; }
   if (!music.out) {
     // the mix: everything through a gentle low-pass (takes the fizz off the square and saw waves), with a
     // short generated reverb that the lead and pads are sent into
@@ -4442,9 +4448,9 @@ function openSettings(from) {
 }
 function closeSettings() { $('settings').hidden = true; $(settingsFrom === 'paused' ? 'paused' : 'menu').hidden = false; }
 function buildSettings(keep) {
-  const vol = (k, name) => `<div class="setrow"><span>${name}</span><div class="setctl"><button class="sbtn" type="button" data-k="${k}" data-d="-1" aria-label="${name} down">\u2212</button><b>${Math.round(SET[k] * 100)}%</b><button class="sbtn" type="button" data-k="${k}" data-d="1" aria-label="${name} up">+</button></div></div>`;
+  const vol = (k, name, sub) => `<div class="setrow"><span>${name}${sub ? `<small>${sub}</small>` : ''}</span><div class="setctl"><button class="sbtn" type="button" data-k="${k}" data-d="-1" aria-label="${name} down">\u2212</button><b>${Math.round(SET[k] * 100)}%</b><button class="sbtn" type="button" data-k="${k}" data-d="1" aria-label="${name} up">+</button></div></div>`;
   const tog = (k, name, sub) => `<div class="setrow"><span>${name}${sub ? `<small>${sub}</small>` : ''}</span><button class="sbtn" type="button" data-k="${k}" aria-pressed="${SET[k]}">${SET[k] ? 'On' : 'Off'}</button></div>`;
-  $('setList').innerHTML = vol('music', 'Music') + vol('sfx', 'Sound effects') + tog('shake', 'Screen shake') + tog('buzz', 'Vibration', 'Phones and controllers buzz on hits, level-ups and big kills') + tog('flash', 'Screen flash', 'The white flash on big hits') +
+  $('setList').innerHTML = vol('music', 'Music', 'Set to 0% to listen to your own music instead') + vol('sfx', 'Sound effects') + tog('shake', 'Screen shake') + tog('buzz', 'Vibration', 'Phones and controllers buzz on hits, level-ups and big kills') + tog('flash', 'Screen flash', 'The white flash on big hits') +
     tog('numbers', 'Damage numbers') + tog('hivis', 'High-visibility enemy shots', 'A white halo round every enemy shot, easier to spot whatever your colour vision') +
     tog('big', 'Bigger HUD', 'Larger health bar, clock and airstrike button') + tog('low', 'Low graphics', 'Fewer particles and a lower-resolution screen, for older phones');
   if (keep) { const b = $('setList').querySelector(`[data-k="${keep[0]}"]${keep[1] ? `[data-d="${keep[1]}"]` : ''}`); if (b) b.focus({ preventScroll: true }); }
@@ -4452,7 +4458,7 @@ function buildSettings(keep) {
 $('setList').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k, d = b.dataset.d;
   if (d) SET[k] = Math.round(clamp(SET[k] + d * 0.2, 0, 1) * 10) / 10; else SET[k] = !SET[k];
-  saveSet(); if (music.out) music.out.gain.value = MUSIC_GAIN * SET.music; if (k === 'low') resize(); document.body.classList.toggle('bighud', SET.big);
+  saveSet(); if (music.out) music.out.gain.value = MUSIC_GAIN * SET.music; if (k === 'music' || k === 'sfx') audioSync(); if (k === 'low') resize(); document.body.classList.toggle('bighud', SET.big);
   buildSettings([k, d]);
 };
 document.body.classList.toggle('bighud', SET.big);
@@ -4631,7 +4637,7 @@ if ('serviceWorker' in navigator && (location.hostname.endsWith('github.io') || 
 }
 
 function toggleCam() { const on = cv.classList.toggle('thermal'); $('camBtn').textContent = on ? 'CAM: HEAT' : 'CAM'; }
-function toggleMute() { muted = !muted; $('muteBtn').textContent = muted ? 'SOUND OFF' : 'SOUND ON'; }
+function toggleMute() { muted = !muted; $('muteBtn').textContent = muted ? 'SOUND OFF' : 'SOUND ON'; audioSync(); }
 
 // menu: difficulty picker (Nightmare unlocks after a 10-minute run) and today's daily challenge
 function buildMenu() {
