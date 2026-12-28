@@ -1,4 +1,4 @@
-# Capybara with a Gun: what's new in version 62
+# Capybara with a Gun: what's new in version 63
 
 Changes since the Basic Launch (version 40). The resubmission note for CrazyGames can be cut down from this.
 
@@ -43,3 +43,4 @@ Changes since the Basic Launch (version 40). The resubmission note for CrazyGame
 - Slow phones switch to Low graphics by themselves if the frame rate stays low, and say so.
 - The daily and weekly challenges now change every time. The daily had been sticking on the same path for days.
 - The airstrike button's charge and reload ring has rounded ends.
+- Turning the phone mid-game no longer leaves taps landing beside the buttons on iPhones, and one-run treats are used up in every mode so they can be bought again.
