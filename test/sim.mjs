@@ -85,7 +85,7 @@ export async function createGame(o = {}) {
   Object.defineProperty(win, 'devicePixelRatio', { value: 1 });
   let hook; const listen = (n, f, opt) => win.addEventListener(n, f, opt);
   const scope = { window: win, document: doc, localStorage, performance: { now: () => now }, setTimeout: setT, setInterval: setI, clearTimeout: clr, clearInterval: clr, Math: M, Date: FakeDate, matchMedia: media, location: loc,
-    navigator: { userAgent: 'bot', getGamepads: () => [], clipboard: { writeText: async () => {} } }, Image: Img, requestAnimationFrame: f => { rafs.push(f); return 1; }, addEventListener: listen, innerWidth: width, innerHeight: height, __hook: h => { hook = h; } };
+    navigator: { userAgent: 'bot', getGamepads: () => [], clipboard: { writeText: async () => {} } }, Image: Img, requestAnimationFrame: f => { rafs.push(f); return 1; }, addEventListener: listen, scrollTo: () => {}, innerWidth: width, innerHeight: height, __hook: h => { hook = h; } };
   new Function(...Object.keys(scope), js)(...Object.values(scope));
   Object.defineProperties(T, Object.getOwnPropertyDescriptors(hook));
   await Promise.resolve();
