@@ -1,4 +1,4 @@
-# Capybara with a Gun: what's new in version 64
+# Capybara with a Gun: what's new in version 65
 
 Changes since the Basic Launch (version 40). The resubmission note for CrazyGames can be cut down from this.
 
@@ -15,6 +15,7 @@ Changes since the Basic Launch (version 40). The resubmission note for CrazyGame
 
 - When a crowd piles on, the capybara shoves it back. A health bar sits under the capybara and red creeps in from the edges from half health.
 - Stronger builds now beat bosses faster. Boss introductions are shorter, and the name card no longer covers the boss.
+- The daily and weekly challenges get steadily tougher after four minutes, and a crowd of elites no longer hands over a finished build.
 - A first run always earns enough coins to buy something, and the results card shows the next thing to unlock.
 - Every upgrade has its own picture, and one of the first few level-ups always offers one that changes how the gun fires.
 - Crowded fights are easier to read: fewer, merged damage numbers, and the capybara stands out from the swarm.
