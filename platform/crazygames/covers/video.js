@@ -24,7 +24,10 @@ window.VIDEO = (() => {
     G.p.level = 22; for (let i = 0; i < 34; i++) { T.openLevelUp('xp'); REC.autopick(); }
     // three animal friends following along (v48, walking since v59), so the clip shows them off
     G.friends = ['duck', 'bird', 'monkey'].map(kind => ({ kind, cd: 1, hop: 0 }));
-    G.p.hp = G.p.maxHp; REC.ffwd(o.swarm ?? 420); G.toast = null; G.banner = null;
+    G.p.hp = G.p.maxHp; REC.ffwd(o.swarm ?? 420);
+    // the heavy weapon the first boss hands over (v64): the Tesla Coil, taken this late so the swarm is still big
+    G.p.sw = null; T.openSuperChoice(); document.getElementById('pick0').click(); if (G.p.sw !== 'tesla') throw new Error('expected the Tesla Coil');
+    G.toast = null; G.banner = null;
   }
 
   // frames go to receive.mjs as JPEGs, numbered; encode.mjs turns them into the MP4 with ffmpeg.
