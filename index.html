@@ -573,7 +573,7 @@ a.ibtn { text-decoration: none; display: inline-flex; align-items: center; justi
 const $ = id => document.getElementById(id);
 const cv = $('cv');
 let ctx = cv.getContext('2d'); // swapped briefly to an offscreen context while baking sprites
-const GAME_VERSION = '64';
+const GAME_VERSION = '65';
 // player settings: volumes, effects toggles and a low-graphics mode for older phones
 const SET = Object.assign({ music: 0.8, sfx: 1, shake: true, flash: true, numbers: true, low: false, hivis: false, big: false, buzz: true }, (() => { try { return JSON.parse(localStorage.getItem('capy-settings') || '{}'); } catch (e) { return {}; } })());
 const saveSet = () => { try { localStorage.setItem('capy-settings', JSON.stringify(SET)); } catch (e) {} };
@@ -1160,10 +1160,10 @@ const DIFF = {
 };
 const DAILY_MODS = [
   { name: 'Turbo ants',   desc: 'Ants run twice as fast but are a bit squishier', spd: 2, hp: 0.8 },
-  { name: 'Glass cannon', desc: 'Half health, double damage',                      php: 0.5, pdmg: 2 },
+  { name: 'Glass cannon', desc: 'Half health, 50% more damage',                    php: 0.5, pdmg: 1.5 },
   { name: 'Boss rush',    desc: 'A boss every minute',                             bossGap: 60 },
-  { name: 'Mega swarm',   desc: 'Way more ants and more seeds',                    spawn: 1.7, xp: 1.3 },
-  { name: 'Elite army',   desc: 'Elite ants turn up three times as often',         elite: 3 },
+  { name: 'Mega swarm',   desc: 'Way more ants and more seeds',                    spawn: 1.6, xp: 1.3 },
+  { name: 'Elite army',   desc: 'Three times the elite ants, but only some carry a chest', elite: 3 },
   { name: 'Tough crowd',  desc: 'Ants have double health but you level up faster', hp: 2, xp: 1.5 }
 ];
 // everyone gets the same path and twist on the same day
@@ -1181,6 +1181,11 @@ function rotate(n, len, salt) {
 function dailyRules() { const n = dayNum(); return { path: PATH_ORDER[rotate(n, PATH_ORDER.length, 7)], mod: DAILY_MODS[rotate(n + 3, DAILY_MODS.length, 13)] }; }
 // the weekly challenge stacks two of the daily twists, and you pick your own path
 function weeklyRules() { const k = weekKey(), a = rotate(k, DAILY_MODS.length, 31), b = (a + 1 + rotate(k + 2, DAILY_MODS.length - 1, 37)) % DAILY_MODS.length; return { mods: [DAILY_MODS[a], DAILY_MODS[b]] }; }
+// the daily and weekly get steadily tougher from four minutes in: by twelve, ants have 80% more health and bite 60% harder
+const challenge = () => G.mode === 'daily' || G.mode === 'weekly';
+const ramp = k => challenge() ? 1 + Math.max(0, G.t - 240) / 60 * k : 1;
+// Turbo ants build up to full speed over the first minute and a half, or a run could be over before it began
+const spdMod = () => G.D.spd > 1.5 ? 1 + (G.D.spd - 1) * Math.min(1, 0.3 + G.t / 130) : G.D.spd;
 function rulesFor(mode) {
   const D = { hp: 1, spd: 1, dmg: 1, spawn: 1, xp: 1, elite: 1, bossGap: 120, php: 1, pdmg: 1 };
   const srcs = mode === 'daily' ? [dailyRules().mod] : mode === 'weekly' ? weeklyRules().mods : [DIFF[mode] || {}];
@@ -1313,7 +1318,7 @@ function spawnAnt(type, x, y) {
     const d = G.t < 45 ? Math.min((VW / 2 + 45) / Math.max(0.01, Math.abs(Math.cos(ang))), (VH / 2 + 45) / Math.max(0.01, Math.abs(Math.sin(ang)))) : Math.hypot(VW, VH) / 2 + 60;
     x = p.x + Math.cos(ang) * d; y = p.y + Math.sin(ang) * d;
   }
-  const a = { type, ...T, x, y, hp: T.hp * (1 + G.t / 100) * G.D.hp * stageHp(G.lap), spd: T.spd * Math.min(1.45, 1 + G.t / 1000) * G.D.spd, biteCd: 0, a: Math.atan2(p.y - y, p.x - x),
+  const a = { type, ...T, x, y, hp: T.hp * (1 + G.t / 100) * G.D.hp * ramp(0.1) * stageHp(G.lap), spd: T.spd * Math.min(1.45, 1 + G.t / 1000) * spdMod(), biteCd: 0, a: Math.atan2(p.y - y, p.x - x),
               walk: Math.random() * 6, hitT: 0, orbHit: 0, spitCd: rand(1, 3), chgCd: rand(1, 3), dashT: 0, burnT: 0, burnAcc: 0, burnDps: 0 };
   a.maxHp = a.hp; G.ants.push(a); return a;
 }
@@ -1514,7 +1519,10 @@ function killAnt(a, src) {
     if (Math.random() < (G.hat === 'chef' ? 0.018 : 0.012)) G.melons.push({ x: a.x, y: a.y });
     if (a.elite) {
       G.stats.elites++;
-      G.chests.push({ x: a.x, y: a.y }); say('elite', 0.5);
+      // a chest at most every 26 seconds, so a crowd of elites can't hand over the whole build; the rest drop bonus seeds
+      if (G.t >= (G.nextChest || 0)) { G.nextChest = G.t + 26; G.chests.push({ x: a.x, y: a.y }); }
+      else for (let i = 0; i < 4; i++) G.gems.push({ x: a.x, y: a.y, v: 1 + G.lap, spin: Math.random() * 6, z: 0, vz: rand(90, 150), sx: rand(-70, 70), sy: rand(-70, 70) });
+      say('elite', 0.5);
       if (G.hat === 'laurel') { p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.25); G.vicT = Math.max(G.vicT || 0, 10); }
       if (!G.friendYet || Math.random() < 0.25) { G.friendYet = true; dropFriend(a.x + 30, a.y); } burst(a.x, a.y, ELITES[a.elite].col, 30, 260, 5); burst(a.x, a.y, '#ffd23a', 16, 200, 4);
       hitStop(0.08); G.flash = Math.max(G.flash, 0.35); G.flashCol = '255,255,255'; buzz(40);
@@ -1545,7 +1553,7 @@ function damagePlayer(d, from) {
   if (from) G.stats.killer = from;
   // no single hit takes more than 35% of your health, and a pile-up can't take more than 40% at once (more in each later area)
   // (p.took drains away in update), so there is always a moment to get out
-  const want = d * G.D.dmg * p.armor, room = p.maxHp * ([0.4, 0.6][G.lap] || 0.8) - p.took;
+  const want = d * G.D.dmg * ramp(0.075) * p.armor, room = p.maxHp * ([0.4, 0.6][G.lap] || 0.8) - p.took;
   d = Math.min(want, p.maxHp * 0.35, room);
   if (want > room && !(G.shoveT > G.t)) { G.shoveT = G.t + 6; shove(); } // buried: a heave that clears some room
   if (d <= 0) return; p.took += d;
@@ -1620,7 +1628,7 @@ function checkTips() {
   if (G.t < 3) return;
   if (!T.seeds && G.t > 3 && G.gems.length) tip('seeds', 'GRAB THE SEEDS', 'Walk over the green seeds to level up and pick an upgrade.');
   else if (!T.strike && p.strike >= p.strikeNeed && p.strikeCd <= 0) tip('strike', 'AIRSTRIKE READY!', pad.gp ? 'Press A to call in the chopper.' : TOUCH ? 'Tap the round button to call in the chopper.' : 'Press Space to call in the chopper.');
-  else if (!T.elite && G.ants.some(a => a.elite)) tip('elite', 'ELITE ANT!', 'Tough, but it drops a chest with a free upgrade.');
+  else if (!T.elite && G.ants.some(a => a.elite)) tip('elite', 'ELITE ANT!', 'Tough, but it can drop a chest with a free upgrade.');
   else if (!T.pickup && G.t > 50 && G.pickups.length) tip('pickup', 'POWER-UP NEARBY', 'Magnet: every seed. Freeze bomb: ants stop. Chilli: double damage.');
   else if (!T.sap && G.puddles.length) tip('sap', 'STICKY SAP', 'Orange puddles slow you right down. Walk around them.');
   else if (!T.hat && G.hat !== 'none' && G.t > 150) tip('hat', 'YOUR HAT HAS A POWER', HATS.find(x => x.id === G.hat).perk + '. Swap hats in the Wardrobe.');
