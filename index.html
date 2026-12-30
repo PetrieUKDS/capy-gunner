@@ -262,6 +262,36 @@ body.touch .pick kbd { display: none; }
 @keyframes bcIn { from { transform: translateX(-130%) rotate(-4deg) skewX(-14deg); } to { transform: rotate(-4deg); } }
 @keyframes bcOut { to { transform: translateX(-140%) rotate(-4deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .bosscard, .bosscard.out { animation-duration: .01s; } }
+/* a level-up lands with a bump: gold rays behind, the card pops, the choices follow one by one. The picked one
+   flies into the capybara. A chest opens first. All of it is decoration: the game never waits for the pops. */
+#levelup::before { content: ''; position: fixed; inset: 0; pointer-events: none; opacity: .5;
+  background: repeating-conic-gradient(from 4deg at 50% 50%, rgba(255,205,80,.34) 0 8deg, transparent 8deg 20deg);
+  -webkit-mask-image: radial-gradient(circle at center, #000 10%, transparent 72%); mask-image: radial-gradient(circle at center, #000 10%, transparent 72%); }
+#levelup { overflow-x: hidden; } /* the pop overshoots a little */
+#levelup .card { position: relative; }
+#levelup.opening .card { visibility: hidden; }
+#levelup:not(.opening)::before { animation: raysIn .5s ease-out both; }
+#levelup:not(.opening) .card { animation: cardPop .26s cubic-bezier(.2,1.5,.4,1) both; }
+#levelup:not(.opening) #luTitle { animation: titlePop .42s cubic-bezier(.2,1.7,.4,1) both; }
+#levelup:not(.opening) .pick { animation: pickPop .24s cubic-bezier(.2,1.4,.4,1) both; animation-delay: calc(var(--i, 0) * 55ms + 50ms); }
+@keyframes raysIn { from { opacity: 0; } 35% { opacity: 1; } }
+@keyframes cardPop { from { transform: scale(.86); opacity: 0; } }
+@keyframes titlePop { from { transform: scale(.5); } 45% { transform: scale(1.16); } }
+@keyframes pickPop { from { transform: translateY(16px) scale(.94); opacity: 0; } }
+.flypick { position: fixed; z-index: 6; margin: 0; pointer-events: none; animation: flyPick .28s linear both; }
+.flypick .pick { background: #5a3d12; border-color: #ffd23a; box-shadow: 0 0 26px rgba(255,205,80,.75); }
+@keyframes flyPick { 18% { transform: scale(1.03); opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(.06); opacity: .5; } }
+.chestfx { display: none; position: fixed; left: 50%; top: 50%; width: 180px; height: 177px; margin: -88px 0 0 -90px; pointer-events: none; }
+#levelup.opening .chestfx { display: block; animation: chestShake .24s linear both; }
+.chestfx > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.chestfx .glow { inset: -110px; width: auto; height: auto; background: radial-gradient(circle, rgba(255,232,140,.95), rgba(255,200,60,.35) 38%, transparent 68%); animation: chestGlow .4s .22s ease-out both; }
+.chestfx .in { background: linear-gradient(#fff6c8, #ffc93a); clip-path: polygon(3% 38%, 40% 17%, 97% 37%, 60% 58%); }
+.chestfx .base { clip-path: polygon(0 36.5%, 59.5% 58%, 100% 36.5%, 100% 100%, 0 100%); }
+.chestfx .lid { clip-path: polygon(0 0, 100% 0, 100% 37%, 59.5% 58.5%, 0 37%); animation: lidPop .4s .22s cubic-bezier(.2,.9,.3,1) both; }
+@keyframes chestShake { 0% { transform: scale(.6); } 25% { transform: scale(1.06) rotate(-4deg); } 50% { transform: rotate(4deg); } 75% { transform: rotate(-3deg); } to { transform: none; } }
+@keyframes lidPop { to { transform: translate(14%, -46%) rotate(20deg); } }
+@keyframes chestGlow { from { transform: scale(.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #levelup::before, #levelup .card, #levelup #luTitle, #levelup .pick { animation: none !important; } }
 .results { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
 .results div { background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 10px; padding: 10px 6px; }
 .results b { display: block; font: 28px var(--display); font-variant-numeric: tabular-nums; }
@@ -529,6 +559,7 @@ a.ibtn { text-decoration: none; display: inline-flex; align-items: center; justi
 </div>
 
 <div class="screen" id="levelup" hidden>
+  <div class="chestfx" id="chestFx" aria-hidden="true"></div>
   <div class="card">
     <h2 id="luTitle">Level up!</h2>
     <p class="lede" id="luSub">Pick one upgrade. Keys 1, 2 or 3 work too.</p>
@@ -573,7 +604,7 @@ a.ibtn { text-decoration: none; display: inline-flex; align-items: center; justi
 const $ = id => document.getElementById(id);
 const cv = $('cv');
 let ctx = cv.getContext('2d'); // swapped briefly to an offscreen context while baking sprites
-const GAME_VERSION = '65';
+const GAME_VERSION = '66';
 // player settings: volumes, effects toggles and a low-graphics mode for older phones
 const SET = Object.assign({ music: 0.8, sfx: 1, shake: true, flash: true, numbers: true, low: false, hivis: false, big: false, buzz: true }, (() => { try { return JSON.parse(localStorage.getItem('capy-settings') || '{}'); } catch (e) { return {}; } })());
 const saveSet = () => { try { localStorage.setItem('capy-settings', JSON.stringify(SET)); } catch (e) {} };
@@ -736,6 +767,8 @@ const sfx = {
   // a bright two-note sparkle, climbing a little with each seed picked up in quick succession
   gem() { const n = performance.now(); if (n - lastGem < 35) return; gemRun = n - lastGem < 400 ? Math.min(gemRun + 1, 12) : 0; lastGem = n;
     const f = 1046 * Math.pow(2, gemRun / 24); tone(f, 0.06, 'sine', 0.035, 300); tone(f * 1.5, 0.05, 'triangle', 0.014); },
+  // a wooden rattle, the lid coming up, then the level-up chime
+  chest() { [0, 70, 140].forEach(t => later(t, () => { noise(0.04, 0.09, 1100, 'bandpass', 2); tone(150, 0.05, 'triangle', 0.05, -40); })); later(220, () => { noise(0.22, 0.07, 3200, 'highpass'); sfx.level(); }); },
   hurt() { tone(140, 0.18, 'sawtooth', 0.07, -80); noise(0.1, 0.12, 700); },
   level() { [523, 659, 784, 1046].forEach((f, i) => later(i * 70, () => { tone(f, 0.14, 'triangle', 0.07); tone(f * 2, 0.1, 'sine', 0.02); })); later(300, () => tone(2093, 0.35, 'sine', 0.03, 40)); },
   boom() { const n = performance.now(); if (n - lastBoom < 60) return; lastBoom = n;
@@ -890,6 +923,7 @@ addEventListener('keydown', e => {
     if (k === ' ') callStrike();
     if (!e.repeat && (k === 'p' || k === 'escape')) pause(true);
   } else if (state === 'paused' && (k === 'p' || k === 'escape')) { if (!e.repeat) pause(false); }
+  else if (state === 'levelup' && opening) { if (!e.repeat && [' ', 'enter', 'escape', '1', '2', '3'].includes(k)) { e.preventDefault(); endOpening(); } }
   else if (state === 'levelup' && ['1', '2', '3', '4', '5', '6'].includes(k)) { const b = $('picks').children[+k - 1]; if (b) b.click(); }
   else if (state === 'levelup' && (k === 'r' || k === 'b')) { const b = $(k === 'r' ? 'rerollBtn' : 'banishBtn'); if (b && !$('luTools').hidden) b.click(); }
   else if (k === 'escape' && !$('wardrobe').hidden) closeWardrobe();
@@ -957,6 +991,7 @@ function pollPad(dt) {
   if (state === 'intro') { if (hit(0) || hit(9)) skipIntro(); }
   else if (state === 'bossdeath') { if (hit(0) || hit(9)) skipDeath(); }
   else if (state === 'play') { if (hit(0) || hit(5) || hit(7)) callStrike(); if (hit(9)) pause(true); }
+  else if (opening) { if (hit(0) || hit(9)) endOpening(); }
   else if (menu) {
     // the stick moves the focus, waiting a moment before it starts repeating
     pad.navT -= dt;
@@ -1710,10 +1745,35 @@ const UPG_GLYPH = { trigger: 'rate', spin: 'spin', rounds: 'dmg', fmj: 'pierce',
 const glyph = id => `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GLYPH[UPG_GLYPH[id]] || GLYPH.star}</svg>`;
 // upgrades that change what the gun does, not just its numbers. One of the first few level-ups always offers one.
 const TRICKS = new Set(['twin', 'fmj', 'spin', 'akimbo', 'trick', 'pellets', 'slug', 'rico', 'tap', 'inferno', 'cluster']);
-function closeLevelUp() { G.banishing = false; $('levelup').hidden = true; state = 'play'; last = performance.now(); G.p.hop = 1; say('level', 0.3); if (G.hat === 'party') hatParty(); }
+// the treasure chest shakes and pops open before its cards show: about 0.6 s, once per chest, and any tap or key skips it
+let opening = 0;
+const canOpen = () => !REDUCED && artOk(ITEM_ART.chest);
+function startOpening() {
+  const src = ITEM_ART.chest.img.src;
+  $('chestFx').innerHTML = `<i class="glow"></i><i class="in"></i><img class="base" src="${src}" alt=""><img class="lid" src="${src}" alt="">`;
+  $('levelup').classList.add('opening'); sfx.chest(); opening = setTimeout(endOpening, 640);
+}
+function endOpening() {
+  if (!opening) return; clearTimeout(opening); opening = 0; $('levelup').classList.remove('opening');
+  const f = $('pick0'); if (f && state === 'levelup') f.focus({ preventScroll: true });
+}
+$('levelup').addEventListener('click', endOpening);
+// a copy of the picked card shrinks into the capybara (always mid-screen) while the run carries on underneath
+function flyPick(b) {
+  if (REDUCED || !b) return; const r = b.getBoundingClientRect(); if (!r.width) return;
+  const w = document.createElement('div'), c = b.cloneNode(true); w.className = $('picks').className + ' flypick'; w.setAttribute('aria-hidden', 'true'); c.removeAttribute('id'); c.tabIndex = -1;
+  const from = b.querySelector('canvas'), to = c.querySelector('canvas'); if (from) to.getContext('2d').drawImage(from, 0, 0);
+  w.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;grid-template-columns:1fr;--dx:${innerWidth / 2 - r.left - r.width / 2}px;--dy:${innerHeight / 2 - r.top - r.height / 2}px`;
+  w.appendChild(c); document.body.appendChild(w); later(300, () => w.remove());
+}
+function closeLevelUp(b) {
+  flyPick(b); if (opening) { clearTimeout(opening); opening = 0; $('levelup').classList.remove('opening'); }
+  G.banishing = false; $('levelup').hidden = true; state = 'play'; last = performance.now(); const p = G.p; p.hop = 1; say('level', 0.3); if (G.hat === 'party') hatParty();
+  G.parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.45, max: 0.45, ring: 95 }); burst(p.x, p.y - 8, '#ffd23a', 16, 260, 4); burst(p.x, p.y - 8, '#fff3b8', 8, 180, 3);
+}
 const keyHint = t => TOUCH ? '' : t;
-function openLevelUp(src) {
-  state = 'levelup'; sfx.level();
+function openLevelUp(src, again) { // again: the same choice dealt a second time (a reroll or a banish)
+  state = 'levelup'; const opens = src === 'chest' && !again && G.p.weapon !== 'pistol' && canOpen(); if (!opens) sfx.level();
   const p = G.p, box = $('picks'); box.innerHTML = '';
   if (p.weapon === 'pistol') { openPathChoice(box); return; }
   box.className = 'picks';
@@ -1745,13 +1805,13 @@ function openLevelUp(src) {
   if (swEvoReady) { choices.unshift({ id: 'swevo', name: 'Evolve: ' + S.evo.name, desc: S.evo.desc }); choices.length = Math.min(choices.length, 3); }
   if (evoReady) { choices.unshift({ id: 'evo', name: 'Evolve: ' + evo.name, desc: evo.desc }); choices.length = Math.min(choices.length, 3); }
   choices.forEach((u, i) => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'pick' + (u.id === 'evo' || u.id === 'swevo' ? ' evo' : ''); b.id = 'pick' + i;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'pick' + (u.id === 'evo' || u.id === 'swevo' ? ' evo' : ''); b.id = 'pick' + i; b.style.setProperty('--i', i);
     const lv = (u.weapon ? p.wlv[u.id] : u.sup ? p.swlv[u.id] : p.upg[u.id]) || 0;
     const ico = u.id === 'evo' || u.id === 'swevo' ? `<span class="ico">${glyph(u.id)}</span>` : `<span class="ico${u.weapon ? '' : u.sup ? ' sup' : ' gen'}">${glyph(u.id)}</span>`;
     b.innerHTML = `${ico}<span><strong>${u.name}</strong><small>${u.desc}${u.id !== 'heal' && u.id !== 'evo' && u.id !== 'swevo' ? ` \u00b7 level ${lv + 1} of ${maxOf(u)}` : ''}</small></span><kbd>${i + 1}</kbd>`;
     b.onclick = () => {
       if (G.banishing && !['evo', 'swevo', 'heal'].includes(u.id)) { // binned: never offered again this run
-        G.banned.push((u.weapon ? 'w:' : u.sup ? 's:' : 'g:') + u.id); gc('banish/' + u.id); G.banishes--; G.banishing = false; sfx.hurt(); openLevelUp(src); return;
+        G.banned.push((u.weapon ? 'w:' : u.sup ? 's:' : 'g:') + u.id); gc('banish/' + u.id); G.banishes--; G.banishing = false; sfx.hurt(); openLevelUp(src, true); return;
       }
       if (u.id === 'evo') {
         evo.apply(p.w); p.evo = evo.name; gc('evolve/' + p.weapon); p.tier = 3; G.banner = { txt: evo.name.toUpperCase() + '!', life: 2.6 };
@@ -1766,18 +1826,19 @@ function openLevelUp(src) {
         if (tier > p.tier) { p.tier = tier; G.banner = { txt: 'GUN UPGRADED!', life: 1.8 }; }
       } else if (u.id === 'heal') u.apply(p);
       else { u.apply(p); p.upg[u.id] = lv + 1; }
-      closeLevelUp();
+      closeLevelUp(b);
     };
     box.appendChild(b);
   });
   // rerolls deal three new choices; a banish bins the next one you tap for the rest of the run
   const tools = $('luTools'); tools.innerHTML = ''; tools.hidden = !(G.rerolls || G.banishes); box.classList.toggle('banishing', !!G.banishing);
-  if (G.rerolls) { const r = document.createElement('button'); r.type = 'button'; r.className = 'ibtn wbtn'; r.id = 'rerollBtn'; r.textContent = `Reroll (${G.rerolls})`; r.onclick = () => { gc('reroll'); G.rerolls--; G.banishing = false; openLevelUp(src); }; tools.appendChild(r); }
+  if (G.rerolls) { const r = document.createElement('button'); r.type = 'button'; r.className = 'ibtn wbtn'; r.id = 'rerollBtn'; r.textContent = `Reroll (${G.rerolls})`; r.onclick = () => { gc('reroll'); G.rerolls--; G.banishing = false; openLevelUp(src, true); }; tools.appendChild(r); }
   if (G.banishes) {
     const r = document.createElement('button'); r.type = 'button'; r.className = 'ibtn wbtn'; r.id = 'banishBtn';
     const label = () => { r.textContent = G.banishing ? 'Tap one to bin it' : `Banish (${G.banishes})`; r.classList.toggle('on', G.banishing); r.setAttribute('aria-pressed', G.banishing); box.classList.toggle('banishing', G.banishing); };
     label(); r.onclick = () => { G.banishing = !G.banishing; label(); }; tools.appendChild(r); // same choices: switching modes is not a free reroll
   }
+  if (opens) startOpening();
   $('levelup').hidden = false;
   setTimeout(() => { const f = $('pick0'); if (f) f.focus({ preventScroll: true }); }, 50);
 }
@@ -1790,11 +1851,11 @@ function openPathChoice(box) {
   $('luSub').textContent = 'This decides your gun for the rest of the run. ' + (prog.runs ? keyHint('Keys 1 to 6 work too.') : 'Three more paths to try next time.');
   $('evoTip').hidden = true;
   ids.forEach((id, i) => {
-    const P = PATHS[id], b = document.createElement('button'); b.type = 'button'; b.className = 'pick path'; b.id = 'pick' + i;
+    const P = PATHS[id], b = document.createElement('button'); b.type = 'button'; b.className = 'pick path'; b.id = 'pick' + i; b.style.setProperty('--i', i);
     b.innerHTML = `<canvas width="240" height="76" aria-hidden="true"></canvas><span><strong>${P.name}</strong><small>${P.blurb}</small></span><kbd>${i + 1}</kbd>`;
     const g = b.querySelector('canvas').getContext('2d');
     g.translate(id === 'sniper' ? 62 : id === 'pistolier' ? 104 : 88, id === 'pistolier' ? 30 : 40); g.scale(2.3, 2.3); drawGun(g, id, 2, false, false);
-    b.onclick = () => { gc('path/' + id); p.weapon = id; p.w = { ...P.base }; p.dmgMul *= gunMul(id); if (id === 'pyro') p.armor *= PYRO_ARMOR; p.cd = 0; G.banner = { txt: P.name.toUpperCase() + ' PATH!', life: 2 }; closeLevelUp(); };
+    b.onclick = () => { gc('path/' + id); p.weapon = id; p.w = { ...P.base }; p.dmgMul *= gunMul(id); if (id === 'pyro') p.armor *= PYRO_ARMOR; p.cd = 0; G.banner = { txt: P.name.toUpperCase() + ' PATH!', life: 2 }; closeLevelUp(b); };
     box.appendChild(b);
   });
   $('levelup').hidden = false;
@@ -1807,9 +1868,9 @@ function openSuperChoice() {
   $('luTitle').textContent = 'Heavy weapon unlocked!'; $('luSub').textContent = 'Pick a second gun. It fires by itself alongside your main one.' + keyHint(' Keys 1 to 4 work too.');
   $('evoTip').hidden = true;
   SUPER_ORDER.forEach((id, i) => {
-    const S = SUPERS[id], b = document.createElement('button'); b.type = 'button'; b.className = 'pick'; b.id = 'pick' + i;
+    const S = SUPERS[id], b = document.createElement('button'); b.type = 'button'; b.className = 'pick'; b.id = 'pick' + i; b.style.setProperty('--i', i);
     b.innerHTML = `<span class="ico sup">${glyph(id)}</span><span><strong>${S.name}</strong><small>${S.blurb}</small></span><kbd>${i + 1}</kbd>`;
-    b.onclick = () => { gc('heavy/' + id); p.sw = id; p.s = { ...S.base }; G.swCd = 0.5; G.banner = { txt: S.name.toUpperCase() + '!', life: 2.2 }; closeLevelUp(); };
+    b.onclick = () => { gc('heavy/' + id); p.sw = id; p.s = { ...S.base }; G.swCd = 0.5; G.banner = { txt: S.name.toUpperCase() + '!', life: 2.2 }; closeLevelUp(b); };
     box.appendChild(b);
   });
   $('levelup').hidden = false;
