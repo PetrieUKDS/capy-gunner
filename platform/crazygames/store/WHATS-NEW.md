@@ -1,4 +1,4 @@
-# Capybara with a Gun: what's new in version 65
+# Capybara with a Gun: what's new in version 66
 
 Changes since the Basic Launch (version 40). The resubmission note for CrazyGames can be cut down from this.
 
@@ -26,6 +26,7 @@ Changes since the Basic Launch (version 40). The resubmission note for CrazyGame
 
 ## New
 
+- **Rewards with more punch:** treasure chests shake and burst open, upgrade cards pop in over gold rays, and the one you pick flies into the capybara.
 - **More to spend coins on:** treats for your next run (extra health, a ready airstrike, a treasure chest, a second wind), a gun workshop with ten levels for each gun, and six trails to leave behind you.
 
 - **Animal friends:** elites and bosses drop a duckling, a blue tit or a monkey that follows the capybara and helps. Up to four walk along behind it.
